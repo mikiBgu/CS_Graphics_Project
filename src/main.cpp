@@ -17,24 +17,65 @@
 /* Window size */
 const unsigned int width = 800;
 const unsigned int height = 800;
-// const float FOVdegree = 45.0f;  // Field Of View Angle
+//const float FOVdegree = 45.0f;  // Field Of View Angle
 const float near = 0.1f;
 const float far = 100.0f;
 
-/* Shape vertices coordinates with positions, colors, and corrected texCoords */
+/* Shape vertices coordinates with positions, colors, and texCoords */
 float vertices[] = {
     // positions            // colors            // texCoords
+    // Front face
     -0.5f, -0.5f,  0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
-     0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    1.0f, 0.0f,  // Bottom-right
-     0.5f,  0.5f,  0.5f,    0.0f, 0.0f, 1.0f,    1.0f, 1.0f,  // Top-right
-    -0.5f,  0.5f,  0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 1.0f,  // Top-left
+     0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
+     0.5f,  0.5f,  0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
+    -0.5f,  0.5f,  0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
+
+    // Back face
+    -0.5f, -0.5f, -0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
+     0.5f, -0.5f, -0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
+     0.5f,  0.5f, -0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
+    -0.5f,  0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
+
+    // Left face
+    -0.5f, -0.5f, -0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
+    -0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
+    -0.5f,  0.5f,  0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
+    -0.5f,  0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
+
+    // Right face
+     0.5f, -0.5f, -0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
+     0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
+     0.5f,  0.5f,  0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
+     0.5f,  0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
+
+    // Top face
+    -0.5f,  0.5f,  0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
+     0.5f,  0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
+     0.5f,  0.5f, -0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
+    -0.5f,  0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
+
+    // Bottom face
+    -0.5f, -0.5f,  0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
+     0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
+     0.5f, -0.5f, -0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
+    -0.5f, -0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f   // Top-left
 };
 
-/* Indices for vertices order */
 unsigned int indices[] = {
-    0, 1, 2, 
-    2, 3, 0
+    // Front face
+    0, 1, 2,  2, 3, 0,
+    // Back face
+    4, 5, 6,  6, 7, 4,
+    // Left face
+    8, 9, 10, 10, 11, 8,
+    // Right face
+    12, 13, 14, 14, 15, 12,
+    // Top face
+    16, 17, 18, 18, 19, 16,
+    // Bottom face
+    20, 21, 22, 22, 23, 20
 };
+
 
 int main(int argc, char* argv[])
 {
@@ -89,8 +130,8 @@ int main(int argc, char* argv[])
         va.AddBuffer(vb, layout);
 
         /* Create texture */
-        Texture texture("res/textures/white.png");
-        texture.Bind();
+        Texture texture("res/textures/plane.png");
+        texture.Bind(0);
          
         /* Create shaders */
         Shader shader("res/shaders/basic.shader");
@@ -119,13 +160,16 @@ int main(int argc, char* argv[])
             /* Render here */
             GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
 
-            /* Initialize uniform color */
-            glm::vec4 color = glm::vec4(1.0, 1.0f, 1.0f, 1.0f);
+            // In the main loop, update the transform:
+            glm::mat4 trans = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -3.0f));
+            glm::mat4 rot = glm::rotate(glm::mat4(1.0f), 
+                (float)glfwGetTime(),  // This will make the cube rotate
+                glm::vec3(0.5f, 1.0f, 0.0f)
+            );
 
-             /* Initialize the model Translate, Rotate and Scale matrices */
-            glm::mat4 trans = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -1.0f));
-            glm::mat4 rot = glm::rotate(glm::mat4(1.0f), 0.0f, glm::vec3(1.0f));
-            glm::mat4 scl = glm::scale(glm::mat4(1.0f), glm::vec3(1.0f));
+            // In your main loop or where you set up transformations
+            float cubeSize = 1.0f; // For a 2x2x2 cube
+            glm::mat4 scl = glm::scale(glm::mat4(1.0f), glm::vec3(cubeSize));
 
             /* Initialize the MVP matrices */ 
             glm::mat4 model = trans * rot * scl;
@@ -135,7 +179,7 @@ int main(int argc, char* argv[])
 
             /* Update shaders paramters and draw to the screen */
             shader.Bind();
-            shader.SetUniform4f("u_Color", color);
+            //shader.SetUniform4f("u_Color", color);
             shader.SetUniformMat4f("u_MVP", mvp);
             shader.SetUniform1i("u_Texture", 0);
             va.Bind();
