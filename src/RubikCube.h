@@ -1,27 +1,22 @@
 #pragma once
 
 #include <vector>
-#include <Cube.h>
-#include <Shader.h>
+#include "Cube.h"
 
 class RubikCube
 {
 private:
-    std::vector<Cube> cubes; // All cubes in the Rubik's cube
-    int size;                // Size of the Rubik's cube (e.g., 3 for 3x3x3)
-    bool rotationLocked[6];  // Lock state for face rotations
+    std::vector<Cube> cubes; // All the cubes that form the Rubik's Cube
+    int size;                // Size of the Rubik's Cube (e.g., 3 for 3x3x3)
+
+    void Initialize(); // Initializes the cube structure
 
 public:
     RubikCube(int size = 3);
 
-    void Initialize();                              // Create the Rubik's cube structure
-    void Draw(Shader &shader) const;                // Render all cubes
-    void RotateFace(int faceIndex, bool clockwise); // Rotate a specific face
-    void Update();                                  // Update cube state
+    void Draw(Shader &shader) const;                // Draws the entire Rubik's Cube
+    void RotateFace(int faceIndex, bool clockwise); // Rotates a specific face
 
-    std::vector<int> GetFaceIndices(int faceIndex); // Get the indices of cubes on a face
-    bool IsRotationAllowed(int faceIndex) const;    // Check if a rotation is valid
-
-    void SelectCube(int id);                    // Select a cube using color picking
-    void MoveSelectedCube(glm::vec3 direction); // Move selected cube
+    std::vector<int> GetFaceIndices(int faceIndex); // Returns indices of cubes in a given face
+    glm::vec3 GetFaceAxis(int faceIndex) const;     // Returns the rotation axis for a face
 };
