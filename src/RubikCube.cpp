@@ -8,7 +8,7 @@ RubikCube::RubikCube(int size, const std::string &texturePath) : size(size), tex
 void RubikCube::Initialize()
 {
     cubes.clear();
-    float spacing = 1.1f;
+    float spacing = 1.12f; // Try adjusting this if needed
 
     for (int x = 0; x < size; ++x)
     {
@@ -20,6 +20,10 @@ void RubikCube::Initialize()
                     (x - size / 2.0f + 0.5f) * spacing,
                     (y - size / 2.0f + 0.5f) * spacing,
                     (z - size / 2.0f + 0.5f) * spacing);
+
+                // Print debug info
+                std::cout << "Creating Cube at: " << position.x << ", " << position.y << ", " << position.z << std::endl;
+
                 cubes.emplace_back(position, texturePath);
             }
         }
