@@ -4,10 +4,12 @@ layout(location = 0) in vec3 position;
 layout(location = 2) in vec2 texCoord;
 
 out vec2 v_TexCoord;
-uniform mat4 u_MVP;
+
+uniform mat4 u_MVP;          // Projection * View * Model
+uniform mat4 u_ModelMatrix;  // Individual cube transformation
 
 void main() {
-    gl_Position = u_MVP * vec4(position.x, position.y, position.z, 1.0);
+    gl_Position = u_MVP * u_ModelMatrix * vec4(position, 1.0);
     v_TexCoord = texCoord;
 }
 

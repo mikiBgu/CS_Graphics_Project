@@ -65,34 +65,49 @@ int main(int argc, char *argv[])
         Shader shader("res/shaders/basic.shader");
         shader.Bind();
 
-        /* Load texture (Restored from original main.cpp) */
+        /* Load texture */
         Texture texture("res/textures/plane.png");
-        texture.Bind(0); // Ensure the texture is bound to slot 0
+        texture.Bind(0);
 
-        /* Create camera */
+        /* Create camera and set perspective */
         Camera camera(width, height);
         glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)width / height, near, far);
         camera.EnableInputs(window);
 
+        /* Set initial camera position (Move back to see the whole cube) */
+        glm::vec3 cameraPosition = glm::vec3(0.0f, 0.0f, 8.0f); // Move camera further back
+        glm::mat4 view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+
         /* Create Rubik's Cube */
-        RubikCube rubikCube(3, "res/textures/plane.png"); // Pass texture path
+        RubikCube rubikCube(3, "res/textures/plane.png");
 
         /* Main loop */
         while (!glfwWindowShouldClose(window))
         {
+            /* Handle camera movement */
+            if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+                cameraPosition.z -= 0.1f; // Move forward
+            if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+                cameraPosition.z += 0.1f; // Move backward
+            if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+                cameraPosition.x -= 0.1f; // Move left
+            if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+                cameraPosition.x += 0.1f; // Move right
+
+            /* Update view matrix */
+            view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+
             /* Set background color */
             GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));
             GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
 
+            /* Apply rotation */
             glm::mat4 rotation = glm::rotate(glm::mat4(1.0f),
-                                             (float)glfwGetTime(),       // Rotates over time
-                                             glm::vec3(1.0f, 1.0f, 0.0f) // Rotate on X and Y axes
-            );
+                                             (float)glfwGetTime(),
+                                             glm::vec3(1.0f, 1.0f, 0.0f));
 
             /* Update transformations */
             glm::mat4 model = rotation;
-            glm::mat4 view = camera.GetViewMatrix();
-            glm::mat4 proj = camera.GetProjectionMatrix();
             glm::mat4 mvp = proj * view * model;
 
             /* Update shader */
