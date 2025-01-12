@@ -1,15 +1,14 @@
 #include "RubikCube.h"
-#include <glm/gtc/matrix_transform.hpp>
 
-RubikCube::RubikCube(int size) : size(size)
+RubikCube::RubikCube(int size, const std::string &texturePath) : size(size), texturePath(texturePath)
 {
     Initialize();
 }
+
 void RubikCube::Initialize()
 {
     cubes.clear();
-    float spacing = 1.1f;                            // Space between cubes
-    std::string texturePath = "path/to/texture.png"; // Change this to actual path
+    float spacing = 1.1f;
 
     for (int x = 0; x < size; ++x)
     {
@@ -17,7 +16,6 @@ void RubikCube::Initialize()
         {
             for (int z = 0; z < size; ++z)
             {
-                // Center the cubes
                 glm::vec3 position = glm::vec3(
                     (x - size / 2.0f + 0.5f) * spacing,
                     (y - size / 2.0f + 0.5f) * spacing,
