@@ -4,10 +4,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <Debugger.h>
-#include <VertexBuffer.h>
-#include <VertexBufferLayout.h>
-#include <IndexBuffer.h>
-#include <VertexArray.h>
+#include <RubikCube.h>
 #include <Shader.h>
 #include <Texture.h>
 #include <Camera.h>
@@ -17,83 +14,26 @@
 /* Window size */
 const unsigned int width = 800;
 const unsigned int height = 800;
-//const float FOVdegree = 45.0f;  // Field Of View Angle
 const float near = 0.1f;
 const float far = 100.0f;
 
-/* Shape vertices coordinates with positions, colors, and texCoords */
-float vertices[] = {
-    // positions            // colors            // texCoords
-    // Front face
-    -0.5f, -0.5f,  0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
-     0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
-     0.5f,  0.5f,  0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
-    -0.5f,  0.5f,  0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
-
-    // Back face
-    -0.5f, -0.5f, -0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
-     0.5f, -0.5f, -0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
-     0.5f,  0.5f, -0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
-    -0.5f,  0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
-
-    // Left face
-    -0.5f, -0.5f, -0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
-    -0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
-    -0.5f,  0.5f,  0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
-    -0.5f,  0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
-
-    // Right face
-     0.5f, -0.5f, -0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
-     0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
-     0.5f,  0.5f,  0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
-     0.5f,  0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
-
-    // Top face
-    -0.5f,  0.5f,  0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
-     0.5f,  0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
-     0.5f,  0.5f, -0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
-    -0.5f,  0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f,  // Top-left
-
-    // Bottom face
-    -0.5f, -0.5f,  0.5f,    1.0f, 0.0f, 0.0f,    0.0f, 0.0f,  // Bottom-left
-     0.5f, -0.5f,  0.5f,    0.0f, 1.0f, 0.0f,    2.0f, 0.0f,  // Bottom-right
-     0.5f, -0.5f, -0.5f,    0.0f, 0.0f, 1.0f,    2.0f, 2.0f,  // Top-right
-    -0.5f, -0.5f, -0.5f,    1.0f, 1.0f, 0.0f,    0.0f, 2.0f   // Top-left
-};
-
-unsigned int indices[] = {
-    // Front face
-    0, 1, 2,  2, 3, 0,
-    // Back face
-    4, 5, 6,  6, 7, 4,
-    // Left face
-    8, 9, 10, 10, 11, 8,
-    // Right face
-    12, 13, 14, 14, 15, 12,
-    // Top face
-    16, 17, 18, 18, 19, 16,
-    // Bottom face
-    20, 21, 22, 22, 23, 20
-};
-
-
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
-    GLFWwindow* window;
+    GLFWwindow *window;
 
-    /* Initialize the library */
+    /* Initialize GLFW */
     if (!glfwInit())
     {
         return -1;
     }
-    
-    /* Set OpenGL to Version 3.3.0 */
+
+    /* Set OpenGL to Version 3.3 */
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
     /* Create a windowed mode window and its OpenGL context */
-    window = glfwCreateWindow(width, height, "OpenGL", NULL, NULL);
+    window = glfwCreateWindow(width, height, "Rubik's Cube", NULL, NULL);
     if (!window)
     {
         glfwTerminate();
@@ -103,93 +43,104 @@ int main(int argc, char* argv[])
     /* Make the window's context current */
     glfwMakeContextCurrent(window);
 
-    /* Load GLAD so it configures OpenGL */
+    /* Load GLAD */
     gladLoadGL();
 
-    /* Control frame rate */
+    /* Set frame rate */
     glfwSwapInterval(1);
 
-    /* Print OpenGL version after completing initialization */
+    /* Print OpenGL version */
     std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
 
-    /* Set scope so that on widow close the destructors will be called automatically */
+    /* Scope for automatic cleanup */
     {
-        /* Blend to fix images with transperancy */
+        /* Enable transparency blending */
         GLCall(glEnable(GL_BLEND));
         GLCall(glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA));
 
-        /* Generate VAO, VBO, EBO and bind them */
-        VertexArray va;
-        VertexBuffer vb(vertices, sizeof(vertices));
-        IndexBuffer ib(indices, sizeof(indices));
+        /* Enable depth buffer */
+        GLCall(glEnable(GL_DEPTH_TEST));
 
-        VertexBufferLayout layout;
-        layout.Push<float>(3);  // positions
-        layout.Push<float>(3);  // colors
-        layout.Push<float>(2);  // texCoords
-        va.AddBuffer(vb, layout);
-
-        /* Create texture */
-        Texture texture("res/textures/plane.png");
-        texture.Bind(0);
-         
-        /* Create shaders */
+        /* Load shader */
         Shader shader("res/shaders/basic.shader");
         shader.Bind();
 
-        /* Unbind all to prevent accidentally modifying them */
-        va.Unbind();
-        vb.Unbind();
-        ib.Unbind();
-        shader.Unbind();
+        /* Load texture */
+        Texture texture("res/textures/plane.png");
+        texture.Bind(0);
 
-        /* Enables the Depth Buffer */
-    	GLCall(glEnable(GL_DEPTH_TEST));
-
-        /* Create camera */
+        /* Create camera and set perspective */
         Camera camera(width, height);
-        camera.SetOrthographic(near, far);
+        glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)width / height, near, far);
         camera.EnableInputs(window);
 
-        /* Loop until the user closes the window */
+        /* Set initial camera position (Move back to see the whole cube) */
+        glm::vec3 cameraPosition = glm::vec3(0.0f, 0.0f, 8.0f); // Move camera further back
+        glm::mat4 view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+
+        /* Create Rubik's Cube */
+        RubikCube rubikCube(3, "res/textures/plane.png");
+
+        bool enableRotation = false;
+
+        /* Main loop */
         while (!glfwWindowShouldClose(window))
         {
-            /* Set white background color */
-            GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));
+            /* Handle camera movement */
+            if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+                cameraPosition.z -= 0.1f; // Move forward
+            if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+                cameraPosition.z += 0.1f; // Move backward
+            if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+                cameraPosition.x -= 0.1f; // Move left
+            if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+                cameraPosition.x += 0.1f; // Move right
 
-            /* Render here */
+            if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS)
+                rubikCube.RotateFace(0, true); // פאה עליונה בכיוון השעון
+            if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+                rubikCube.RotateFace(1, true); // פאה תחתונה בכיוון השעון
+            if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS)
+                rubikCube.RotateFace(2, true); // פאה שמאלית בכיוון השעון
+            if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
+                rubikCube.RotateFace(3, true); // פאה ימנית בכיוון השעון
+            if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
+                rubikCube.RotateFace(4, true); // פאה קדמית בכיוון השעון
+            if (glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS)
+                rubikCube.RotateFace(5, true); // פאה אחורית בכיוון השעון
+
+            /* Update view matrix */
+            view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+
+            /* Set background color */
+            GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));
             GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
 
-            // In the main loop, update the transform:
-            glm::mat4 trans = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -3.0f));
-            glm::mat4 rot = glm::rotate(glm::mat4(1.0f), 
-                (float)glfwGetTime(),  // This will make the cube rotate
-                glm::vec3(0.5f, 1.0f, 0.0f)
-            );
+            /* Apply rotation only if enabled */
+            glm::mat4 rotation = glm::mat4(1.0f);
+            if (enableRotation)
+            {
+                rotation = glm::rotate(glm::mat4(1.0f),
+                                       (float)glfwGetTime(),
+                                       glm::vec3(1.0f, 1.0f, 0.0f));
+            }
 
-            // In your main loop or where you set up transformations
-            float cubeSize = 1.0f; // For a 2x2x2 cube
-            glm::mat4 scl = glm::scale(glm::mat4(1.0f), glm::vec3(cubeSize));
-
-            /* Initialize the MVP matrices */ 
-            glm::mat4 model = trans * rot * scl;
-            glm::mat4 view = camera.GetViewMatrix();
-            glm::mat4 proj = camera.GetProjectionMatrix();
+            /* Update transformations */
+            glm::mat4 model = rotation;
             glm::mat4 mvp = proj * view * model;
 
-            /* Update shaders paramters and draw to the screen */
+            /* Update shader */
             shader.Bind();
-            //shader.SetUniform4f("u_Color", color);
             shader.SetUniformMat4f("u_MVP", mvp);
             shader.SetUniform1i("u_Texture", 0);
-            va.Bind();
-            ib.Bind();
-            GLCall(glDrawElements(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr));
 
-            /* Swap front and back buffers */
+            /* Render the Rubik's Cube */
+            rubikCube.Draw(shader);
+
+            /* Swap buffers */
             glfwSwapBuffers(window);
 
-            /* Poll for and process events */
+            /* Poll events */
             glfwPollEvents();
         }
     }
