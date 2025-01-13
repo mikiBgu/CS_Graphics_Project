@@ -83,50 +83,45 @@ int main(int argc, char *argv[])
 
         bool enableRotation = false;
 
-        /* Main loop */
+        //float deltaTime = (float)1/60;
+        // int time = 0;
+        // int totalTime = 60;
+
+        glm::mat4 rotationMatrix = glm::mat4(1.0f); // Persistent rotation matrix
+        float rotationSpeed = 0.035f; // Speed of rotation
+
         while (!glfwWindowShouldClose(window))
         {
             /* Handle camera movement */
             if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-                cameraPosition.z -= 0.1f; // Move forward
+            {
+                cameraPosition.z += 0.1f; // Move forward
+                view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+            }
             if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-                cameraPosition.z += 0.1f; // Move backward
+            {
+                cameraPosition.z -= 0.1f; // Move backward
+                view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+            }
             if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-                cameraPosition.x -= 0.1f; // Move left
+            {
+                // Rotate left (negative Y axis)
+                glm::mat4 incrementalRotation = glm::rotate(glm::mat4(1.0f), rotationSpeed, glm::vec3(0.0f, -1.0f, 0.0f));
+                rotationMatrix = incrementalRotation * rotationMatrix;
+            }
             if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-                cameraPosition.x += 0.1f; // Move right
-
-            if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS)
-                rubikCube.RotateFace(0, true); // פאה עליונה בכיוון השעון
-            if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-                rubikCube.RotateFace(1, true); // פאה תחתונה בכיוון השעון
-            if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS)
-                rubikCube.RotateFace(2, true); // פאה שמאלית בכיוון השעון
-            if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
-                rubikCube.RotateFace(3, true); // פאה ימנית בכיוון השעון
-            if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
-                rubikCube.RotateFace(4, true); // פאה קדמית בכיוון השעון
-            if (glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS)
-                rubikCube.RotateFace(5, true); // פאה אחורית בכיוון השעון
-
-            /* Update view matrix */
-            view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+            {
+                // Rotate right (positive Y axis)
+                glm::mat4 incrementalRotation = glm::rotate(glm::mat4(1.0f), rotationSpeed, glm::vec3(0.0f, 1.0f, 0.0f));
+                rotationMatrix = incrementalRotation * rotationMatrix;
+            }
 
             /* Set background color */
             GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));
             GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
 
-            /* Apply rotation only if enabled */
-            glm::mat4 rotation = glm::mat4(1.0f);
-            if (enableRotation)
-            {
-                rotation = glm::rotate(glm::mat4(1.0f),
-                                       (float)glfwGetTime(),
-                                       glm::vec3(1.0f, 1.0f, 0.0f));
-            }
-
             /* Update transformations */
-            glm::mat4 model = rotation;
+            glm::mat4 model = rotationMatrix;
             glm::mat4 mvp = proj * view * model;
 
             /* Update shader */

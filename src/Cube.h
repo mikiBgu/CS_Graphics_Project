@@ -11,13 +11,13 @@ class Cube
 {
 private:
     VertexArray vao;  // Stores the Vertex Array Object (VAO)
-    VertexBuffer vbo; // Stores the Vertex Buffer Object (VBO)
     IndexBuffer ebo;  // Stores the Element Buffer Object (EBO)
     Texture texture;  // Texture applied to the cube
 
     glm::vec3 position;    // Cube's position in world space
     glm::vec3 rotation;    // Cube's rotation (x, y, z angles in degrees)
     glm::mat4 modelMatrix; // Transformation matrix
+    VertexBuffer vbo; // Stores the Vertex Buffer Object (VBO)
 
     void UpdateModelMatrix(); // Updates model matrix
 
