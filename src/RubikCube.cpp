@@ -12,7 +12,7 @@ RubikCube::RubikCube(int size, const std::string &texturePath) : size(size), tex
 void RubikCube::Initialize()
 {
     cubes.clear();
-    float spacing = 1.12f;
+    float spacing = 1.0f;
 
     for (int x = 0; x < size; ++x)
     {
@@ -61,7 +61,7 @@ void RubikCube::RotateFace(int faceIndex, bool clockwise)
         }
 
         currentAngle += step;
-        std::this_thread::sleep_for(std::chrono::milliseconds(10)); // Slow down animation
+        std::this_thread::sleep_for(std::chrono::milliseconds(1)); // Slow down animation
     }
 
     // Update Cube positions logically (TODO: Implement logic for reordering cubes in data structure)
