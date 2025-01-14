@@ -10,6 +10,9 @@
 #include <Camera.h>
 
 #include <iostream>
+#include <chrono>
+#include <iostream>
+#include <thread>
 
 /* Window size */
 const unsigned int width = 800;
@@ -81,41 +84,70 @@ int main(int argc, char *argv[])
         /* Create Rubik's Cube */
         RubikCube rubikCube(3, "res/textures/plane.png");
 
-        bool enableRotation = false;
-
-        //float deltaTime = (float)1/60;
-        // int time = 0;
-        // int totalTime = 60;
-
         glm::mat4 rotationMatrix = glm::mat4(1.0f); // Persistent rotation matrix
-        float rotationSpeed = 0.035f; // Speed of rotation
+        const float cubeRotationSpeed = 0.035f; // Speed of rotation
+
+        int clockWise = 1;
+
+        const float faceRotationSpeed = 0.8f;
+        float rotationAngle = 90.0f;
+        bool canPress = true;
 
         while (!glfwWindowShouldClose(window))
         {
             /* Handle camera movement */
-            if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-            {
-                cameraPosition.z += 0.1f; // Move forward
-                view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+            if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS){
+                if(glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+                {
+                    cameraPosition.z += 0.1f; // Move forward
+                    view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+                }
+                if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+                {
+                    cameraPosition.z -= 0.1f; // Move backward
+                    view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+                }
+                if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+                {
+                    // Rotate left (negative Y axis)
+                    glm::mat4 incrementalRotation = glm::rotate(glm::mat4(1.0f), cubeRotationSpeed, glm::vec3(0.0f, -1.0f, 0.0f));
+                    rotationMatrix *= incrementalRotation;
+                }
+                if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+                {
+                    // Rotate right (positive Y axis)
+                    glm::mat4 incrementalRotation = glm::rotate(glm::mat4(1.0f), cubeRotationSpeed, glm::vec3(0.0f, 1.0f, 0.0f));
+                    rotationMatrix *= incrementalRotation;
+                }
             }
-            if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-            {
-                cameraPosition.z -= 0.1f; // Move backward
-                view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+            else {
+                if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
+                {
+                    if (canPress)
+                    {
+                        clockWise *= -1;
+                        std::printf("Direction changed %d \n", clockWise);  
+                        canPress = false; // Prevent further toggling until key is released
+                    }
+                }
+                else if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_RELEASE)
+                {
+                    canPress = true; // Allow toggling again when the key is released
+                }
+                // Key handling for rotations (add these to your existing input handling)
+                if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS)
+                    rubikCube.RotateFace(0, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,1,0));   // Top face clockwise
+                if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+                    rubikCube.RotateFace(1, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,1,0));  // Bottom face clockwise
+                if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS)
+                    rubikCube.RotateFace(2, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(1,0,0));  // Left face clockwise
+                if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
+                    rubikCube.RotateFace(3, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(1,0,0));  // Right face clockwise
+                if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
+                    rubikCube.RotateFace(4, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,0,1));  // Front face clockwise
+                if (glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS)
+                    rubikCube.RotateFace(5, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,0,1));  // Back face clockwise
             }
-            if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-            {
-                // Rotate left (negative Y axis)
-                glm::mat4 incrementalRotation = glm::rotate(glm::mat4(1.0f), rotationSpeed, glm::vec3(0.0f, -1.0f, 0.0f));
-                rotationMatrix = incrementalRotation * rotationMatrix;
-            }
-            if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-            {
-                // Rotate right (positive Y axis)
-                glm::mat4 incrementalRotation = glm::rotate(glm::mat4(1.0f), rotationSpeed, glm::vec3(0.0f, 1.0f, 0.0f));
-                rotationMatrix = incrementalRotation * rotationMatrix;
-            }
-
             /* Set background color */
             GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));
             GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
@@ -130,6 +162,7 @@ int main(int argc, char *argv[])
             shader.SetUniform1i("u_Texture", 0);
 
             /* Render the Rubik's Cube */
+            rubikCube.UpdateRotation();
             rubikCube.Draw(shader);
 
             /* Swap buffers */

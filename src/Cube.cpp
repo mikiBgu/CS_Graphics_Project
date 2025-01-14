@@ -56,6 +56,7 @@ Cube::Cube(glm::vec3 position, const std::string &texturePath)
     : position(position), rotation(0.0f), modelMatrix(1.0f),
       vbo(vertices, sizeof(vertices)), ebo(indices, sizeof(indices)), texture(texturePath)
 {
+    faceMapping = {0, 1, 2, 3, 4, 5};
 
     vao.Bind();
     vbo.Bind();
@@ -82,7 +83,13 @@ Cube::~Cube() {}
 // Updates the model transformation matrix
 void Cube::UpdateModelMatrix()
 {
-    modelMatrix = glm::translate(glm::mat4(1.0f), position);
+    // Reset the model matrix to the identity matrix
+    modelMatrix = glm::mat4(1.0f);
+
+    // Apply translation to the position
+    modelMatrix = glm::translate(modelMatrix, position);
+
+    // Apply rotation around the local axes
     modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.x), glm::vec3(1, 0, 0));
     modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.y), glm::vec3(0, 1, 0));
     modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.z), glm::vec3(0, 0, 1));
@@ -104,10 +111,50 @@ void Cube::Draw(Shader &shader) const
 void Cube::Rotate(glm::vec3 axis, float angle)
 {
     rotation += axis * angle;
+    UpdateFaceMapping(axis, angle);
     UpdateModelMatrix();
 }
 
+void Cube::clearRotation()
+{
+    rotation = glm::vec3(0.0f);
+}
+
+
+void Cube::UpdateFaceMapping(const glm::vec3& axis, float angle) {
+    // Initialize a new mapping as the current faceMapping
+    std::array<int, 6> newMapping = faceMapping;
+
+    if (axis == glm::vec3(0, 1, 0)) { // Rotation around Y-axis
+        if (angle > 0) { // Clockwise
+            newMapping = {3, 2, 0, 1, 4, 5}; // Front -> Right, Right -> Back, etc.
+        } else { // Counterclockwise
+            newMapping = {2, 3, 1, 0, 4, 5}; // Front -> Left, Left -> Back, etc.
+        }
+    } else if (axis == glm::vec3(1, 0, 0)) { // Rotation around X-axis
+        if (angle > 0) { // Clockwise
+            newMapping = {5, 4, 2, 3, 0, 1}; // Top -> Back, Bottom -> Front, etc.
+        } else { // Counterclockwise
+            newMapping = {4, 5, 2, 3, 1, 0}; // Top -> Front, Bottom -> Back, etc.
+        }
+    } else if (axis == glm::vec3(0, 0, 1)) { // Rotation around Z-axis
+        if (angle > 0) { // Clockwise
+            newMapping = {0, 1, 5, 4, 2, 3}; // Left -> Top, Top -> Right, etc.
+        } else { // Counterclockwise
+            newMapping = {0, 1, 4, 5, 3, 2}; // Left -> Bottom, Bottom -> Right, etc.
+        }
+    }
+
+    // Apply the updated mapping
+    faceMapping = newMapping;
+}
+
+
 // Getters
 glm::vec3 Cube::GetPosition() const { return position; }
+void Cube::setPosition(glm::vec3 newPosition)
+{
+    position = newPosition;
+}
 glm::vec3 Cube::GetRotation() const { return rotation; }
 glm::mat4 Cube::GetModelMatrix() const { return modelMatrix; }
