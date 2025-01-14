@@ -38,7 +38,7 @@ public:
 
     std::vector<int> GetFaceIndices(int faceIndex); // Returns indices of cubes in a given face
     glm::vec3 GetFaceAxis(int faceIndex) const;     // Returns the rotation axis for a face
-    void RotateFace(int faceIndex, float targetAngleDegrees, float speedDegreesPerFrame = 5.0f);
+    void RotateFace(int faceIndex, float targetAngleDegrees, float speedDegreesPerFrame, glm::vec3 axis);
     void UpdateRotation();
     bool IsRotating() const { return currentRotation.has_value(); }
     bool ValidateFace(const std::vector<int>& indices);

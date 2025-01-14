@@ -57,4 +57,5 @@ public:
     void SetModelMatrix(const glm::mat4& matrix) { 
         modelMatrix = matrix; 
     }
+    void clearRotation();
 };

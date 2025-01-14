@@ -10,6 +10,9 @@
 #include <Camera.h>
 
 #include <iostream>
+#include <chrono>
+#include <iostream>
+#include <thread>
 
 /* Window size */
 const unsigned int width = 800;
@@ -88,6 +91,7 @@ int main(int argc, char *argv[])
 
         const float faceRotationSpeed = 0.8f;
         float rotationAngle = 90.0f;
+        bool canPress = true;
 
         while (!glfwWindowShouldClose(window))
         {
@@ -118,20 +122,31 @@ int main(int argc, char *argv[])
             }
             else {
                 if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
-                    clockWise = -clockWise;
+                {
+                    if (canPress)
+                    {
+                        clockWise *= -1;
+                        std::printf("Direction changed %d \n", clockWise);  
+                        canPress = false; // Prevent further toggling until key is released
+                    }
+                }
+                else if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_RELEASE)
+                {
+                    canPress = true; // Allow toggling again when the key is released
+                }
                 // Key handling for rotations (add these to your existing input handling)
                 if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS)
-                    rubikCube.RotateFace(0, clockWise * rotationAngle, faceRotationSpeed);   // Top face clockwise
+                    rubikCube.RotateFace(0, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,1,0));   // Top face clockwise
                 if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-                    rubikCube.RotateFace(1, clockWise * rotationAngle, faceRotationSpeed);  // Bottom face clockwise
+                    rubikCube.RotateFace(1, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,1,0));  // Bottom face clockwise
                 if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS)
-                    rubikCube.RotateFace(2, clockWise * rotationAngle, faceRotationSpeed);  // Left face clockwise
+                    rubikCube.RotateFace(2, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(1,0,0));  // Left face clockwise
                 if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
-                    rubikCube.RotateFace(3, clockWise * rotationAngle, faceRotationSpeed);  // Right face clockwise
+                    rubikCube.RotateFace(3, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(1,0,0));  // Right face clockwise
                 if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
-                    rubikCube.RotateFace(4, clockWise * rotationAngle, faceRotationSpeed);  // Front face clockwise
+                    rubikCube.RotateFace(4, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,0,1));  // Front face clockwise
                 if (glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS)
-                    rubikCube.RotateFace(5, clockWise * rotationAngle, faceRotationSpeed);  // Back face clockwise
+                    rubikCube.RotateFace(5, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,0,1));  // Back face clockwise
             }
             /* Set background color */
             GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));

@@ -41,15 +41,14 @@ void RubikCube::Draw(Shader &shader) const
     }
 }
 
-void RubikCube::RotateFace(int faceIndex, float targetAngleDegrees, float speedDegreesPerFrame)
+void RubikCube::RotateFace(int faceIndex, float targetAngleDegrees, float speedDegreesPerFrame, glm::vec3 axis)
 {
-    // If there's already a rotation in progress, ignore the new request
     if (currentRotation.has_value()) {
-        return;
+        return; // Prevent overlapping rotations
     }
 
     std::vector<int> faceIndices = GetFaceIndices(faceIndex);
-    glm::vec3 rotationAxis = GetFaceAxis(faceIndex);
+    //glm::vec3 rotationAxis = GetFaceAxis(faceIndex);
     
     // Calculate pivot point
     glm::vec3 pivot(0.0f);
@@ -61,13 +60,15 @@ void RubikCube::RotateFace(int faceIndex, float targetAngleDegrees, float speedD
     // Initialize the rotation
     currentRotation = ActiveRotation{
         faceIndices,
-        rotationAxis,
+        axis,
         pivot,
         0.0f,
         glm::radians(targetAngleDegrees),
         glm::radians(speedDegreesPerFrame)
     };
 }
+
+
 
 void RubikCube::UpdateRotation()
 {
@@ -83,9 +84,9 @@ void RubikCube::UpdateRotation()
                          glm::min(std::abs(remainingAngle), rotation.speed);
     
     // Create rotation matrix for this frame
-    glm::mat4 rotationMatrix = glm::translate(glm::mat4(1.0f), rotation.pivot) *
-                              glm::rotate(glm::mat4(1.0f), frameRotation, rotation.axis) *
-                              glm::translate(glm::mat4(1.0f), -rotation.pivot);
+    glm::mat4 rotationMatrix = glm::translate(glm::mat4(1.0f), rotation.pivot) * // Step 1: Translate to pivot
+                               glm::rotate(glm::mat4(1.0f), frameRotation, rotation.axis) * // Step 2: Rotate
+                               glm::translate(glm::mat4(1.0f), -rotation.pivot); // Step 3: Translate back
 
     // Apply rotation to all cubes in the face
     for (int index : rotation.faceIndices)
@@ -106,6 +107,10 @@ void RubikCube::UpdateRotation()
     {
         // Clear the current rotation
         currentRotation.reset();
+        for (int index : rotation.faceIndices)
+        {
+            cubes[index].clearRotation();
+        }
     }
 }
 
