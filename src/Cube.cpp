@@ -57,6 +57,7 @@ Cube::Cube(glm::vec3 position, const std::string &texturePath)
       vbo(vertices, sizeof(vertices)), ebo(indices, sizeof(indices)), texture(texturePath)
 {
     faceMapping = {0, 1, 2, 3, 4, 5};
+    totalRotation = glm::vec3(0.0f);
 
     vao.Bind();
     vbo.Bind();
@@ -158,3 +159,36 @@ void Cube::setPosition(glm::vec3 newPosition)
 }
 glm::vec3 Cube::GetRotation() const { return rotation; }
 glm::mat4 Cube::GetModelMatrix() const { return modelMatrix; }
+
+void Cube::addRotation(glm::vec3 axis, float angle)
+{
+    totalRotation += axis * angle;
+    if (totalRotation.x < 0)
+    {
+        totalRotation.x += 360;
+    }
+    if (totalRotation.x > 360)
+    {
+        totalRotation.x -= 360;
+    }
+    if (totalRotation.y < 0)
+    {
+        totalRotation.y += 360;
+    }
+    if (totalRotation.y > 360)
+    {
+        totalRotation.y -= 360;
+    }
+        if (totalRotation.z < 0)
+    {
+        totalRotation.z += 360;
+    }
+    if (totalRotation.z > 360)
+    {
+        totalRotation.z -= 360;
+    }
+}
+glm::vec3 Cube::getRotationAngle()
+{
+    return totalRotation;
+}

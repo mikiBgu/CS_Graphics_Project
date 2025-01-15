@@ -89,9 +89,12 @@ int main(int argc, char *argv[])
 
         int clockWise = 1;
 
-        const float faceRotationSpeed = 0.8f;
+        const float faceRotationSpeed = 1.5f;
         float rotationAngle = 90.0f;
-        bool canPress = true;
+        bool canPressSpace = true;
+        bool canPressZ = true;
+        bool canPressA = true;
+        
 
         while (!glfwWindowShouldClose(window))
         {
@@ -123,16 +126,16 @@ int main(int argc, char *argv[])
             else {
                 if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
                 {
-                    if (canPress)
+                    if (canPressSpace)
                     {
                         clockWise *= -1;
                         std::printf("Direction changed %d \n", clockWise);  
-                        canPress = false; // Prevent further toggling until key is released
+                        canPressSpace = false; // Prevent further toggling until key is released
                     }
                 }
                 else if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_RELEASE)
                 {
-                    canPress = true; // Allow toggling again when the key is released
+                    canPressSpace = true; // Allow toggling again when the key is released
                 }
                 // Key handling for rotations (add these to your existing input handling)
                 if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS)
@@ -147,6 +150,32 @@ int main(int argc, char *argv[])
                     rubikCube.RotateFace(4, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,0,1));  // Front face clockwise
                 if (glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS)
                     rubikCube.RotateFace(5, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,0,1));  // Back face clockwise
+                if (glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS)
+                {
+                    if (canPressZ && rotationAngle > 45.0f)
+                    {
+                        rotationAngle /= 2;
+                        std::printf("Rotation angle halved %f \n", rotationAngle);  
+                        canPressZ = false; // Prevent further toggling until key is released
+                    }
+                }
+                else if (glfwGetKey(window, GLFW_KEY_Z) == GLFW_RELEASE)
+                {
+                    canPressZ = true; // Allow toggling again when the key is released
+                }
+                if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+                {
+                    if (canPressA && rotationAngle < 180.0f)
+                    {
+                        rotationAngle *= 2;
+                        std::printf("Rotation angle doubled %f \n", rotationAngle);  
+                        canPressA = false; // Prevent further toggling until key is released
+                    }
+                }
+                else if (glfwGetKey(window, GLFW_KEY_A) == GLFW_RELEASE)
+                {
+                    canPressA = true; // Allow toggling again when the key is released
+                }
             }
             /* Set background color */
             GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));

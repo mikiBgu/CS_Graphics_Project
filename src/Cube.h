@@ -34,6 +34,7 @@ private:
     //void UpdateModelMatrix(); // Updates model matrix
     bool externalMatrixSet = false;
     void UpdateFaceMapping(const glm::vec3& axis, float angle);
+    glm::vec3 totalRotation;
 
 public:
     Cube(glm::vec3 position, const std::string &texturePath); // Constructor
@@ -58,4 +59,6 @@ public:
         modelMatrix = matrix; 
     }
     void clearRotation();
+    void addRotation(glm::vec3 axis, float angle);
+    glm::vec3 getRotationAngle();
 };

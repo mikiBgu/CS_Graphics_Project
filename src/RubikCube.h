@@ -10,6 +10,7 @@ private:
     std::vector<Cube> cubes; // All the cubes that form the Rubik's Cube
     const int size;                // Size of the Rubik's Cube (e.g., 3 for 3x3x3)
     std::string texturePath; // Store texture path
+    uint8_t halfRotation;
 
     struct CubeState {
         glm::vec3 position;
