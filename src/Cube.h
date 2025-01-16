@@ -30,6 +30,7 @@ struct CubeColor {
 class Cube
 {
 private:
+    VertexBuffer vbo; // Stores the Vertex Buffer Object (VBO)
     VertexArray vao;  // Stores the Vertex Array Object (VAO)
     IndexBuffer ebo;  // Stores the Element Buffer Object (EBO)
     Texture texture;  // Texture applied to the cube
@@ -37,12 +38,19 @@ private:
     glm::vec3 position;    // Cube's position in world space
     glm::vec3 rotation;    // Cube's rotation (x, y, z angles in degrees)
     glm::mat4 modelMatrix; // Transformation matrix
-    VertexBuffer vbo; // Stores the Vertex Buffer Object (VBO)
     std::array<int, 6> faceMapping;
+    std::array<glm::vec3, 6> faceColors = {
+        glm::vec3(1.0f, 0.0f, 0.0f),  // Front (Red)
+        glm::vec3(0.0f, 1.0f, 0.0f),  // Back (Green)
+        glm::vec3(0.0f, 0.0f, 1.0f),  // Left (Blue)
+        glm::vec3(1.0f, 1.0f, 0.0f),  // Right (Yellow)
+        glm::vec3(1.0f, 0.0f, 1.0f),  // Top (Magenta)
+        glm::vec3(0.0f, 1.0f, 1.0f)   // Bottom (Cyan)
+    };
 
     //void UpdateModelMatrix(); // Updates model matrix
     bool externalMatrixSet = false;
-    void UpdateFaceMapping(const glm::vec3& axis, float angle);
+    
 
 public:
     Cube(glm::vec3 position, const std::string &texturePath); // Constructor
@@ -69,4 +77,6 @@ public:
     void clearRotation();
     //void addRotation(glm::vec3 axis, float angle);
     //glm::vec3 getRotationAngle();
+    //void UpdateFaceMapping(const glm::vec3& axis, float angle);
+    //void UpdateVertexColors();
 };

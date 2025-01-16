@@ -12,8 +12,8 @@ uniform mat4 u_ModelMatrix;
 
 void main() {
     gl_Position = u_MVP * u_ModelMatrix * vec4(position, 1.0);
-    v_TexCoord = texCoord;
     v_Color = color;  // Pass vertex color to fragment shader
+    v_TexCoord = texCoord;
 }
 
 
@@ -25,12 +25,7 @@ in vec2 v_TexCoord;
 in vec3 v_Color;  // Received from vertex shader
 
 uniform sampler2D u_Texture;
-uniform bool u_UseTexture; // New: Flag to switch between color and texture
 
 void main() {
-    if (u_UseTexture) {
-        FragColor = texture(u_Texture, v_TexCoord);
-    } else {
-        FragColor = vec4(v_Color, 1.0);  // Use solid color
-    }
+    FragColor = texture(u_Texture, v_TexCoord) * vec4(v_Color, 1.0);
 }

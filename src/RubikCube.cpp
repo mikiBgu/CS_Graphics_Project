@@ -113,6 +113,7 @@ void RubikCube::UpdateRotation()
         {
             //cubes[index].addRotation(rotation.axis, rotation.targetAngle);
             cubes[index].clearRotation();
+            //cubes[index].UpdateFaceMapping(rotation.axis, rotation.targetAngle);
         }
         // Clear the current rotation
         currentRotation.reset();
