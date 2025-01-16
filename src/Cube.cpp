@@ -57,7 +57,6 @@ Cube::Cube(glm::vec3 position, const std::string &texturePath)
       vbo(vertices, sizeof(vertices)), ebo(indices, sizeof(indices)), texture(texturePath)
 {
     faceMapping = {0, 1, 2, 3, 4, 5};
-    totalRotation = glm::vec3(0.0f);
 
     vao.Bind();
     vbo.Bind();
@@ -75,14 +74,16 @@ Cube::Cube(glm::vec3 position, const std::string &texturePath)
     vbo.Unbind();
     ebo.Unbind();
 
-    UpdateModelMatrix();
+    UpdateModelMatrix(glm::vec3(1,0,0));
+    UpdateModelMatrix(glm::vec3(0,1,0));
+    UpdateModelMatrix(glm::vec3(0,0,1));
 }
 
 // Destructor
 Cube::~Cube() {}
 
 // Updates the model transformation matrix
-void Cube::UpdateModelMatrix()
+void Cube::UpdateModelMatrix(glm::vec3 axis)
 {
     // Reset the model matrix to the identity matrix
     modelMatrix = glm::mat4(1.0f);
@@ -91,9 +92,9 @@ void Cube::UpdateModelMatrix()
     modelMatrix = glm::translate(modelMatrix, position);
 
     // Apply rotation around the local axes
-    modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.x), glm::vec3(1, 0, 0));
-    modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.y), glm::vec3(0, 1, 0));
-    modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.z), glm::vec3(0, 0, 1));
+    modelMatrix = glm::rotate(modelMatrix, glm::radians(glm::dot(rotation, axis)), axis);
+    // modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.y), glm::vec3(0, 1, 0));
+    // modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.z), glm::vec3(0, 0, 1));
 }
 
 // Renders the cube
@@ -113,7 +114,7 @@ void Cube::Rotate(glm::vec3 axis, float angle)
 {
     rotation += axis * angle;
     UpdateFaceMapping(axis, angle);
-    UpdateModelMatrix();
+    UpdateModelMatrix(axis);
 }
 
 void Cube::clearRotation()
@@ -160,35 +161,3 @@ void Cube::setPosition(glm::vec3 newPosition)
 glm::vec3 Cube::GetRotation() const { return rotation; }
 glm::mat4 Cube::GetModelMatrix() const { return modelMatrix; }
 
-void Cube::addRotation(glm::vec3 axis, float angle)
-{
-    totalRotation += axis * angle;
-    if (totalRotation.x < 0)
-    {
-        totalRotation.x += 360;
-    }
-    if (totalRotation.x > 360)
-    {
-        totalRotation.x -= 360;
-    }
-    if (totalRotation.y < 0)
-    {
-        totalRotation.y += 360;
-    }
-    if (totalRotation.y > 360)
-    {
-        totalRotation.y -= 360;
-    }
-        if (totalRotation.z < 0)
-    {
-        totalRotation.z += 360;
-    }
-    if (totalRotation.z > 360)
-    {
-        totalRotation.z -= 360;
-    }
-}
-glm::vec3 Cube::getRotationAngle()
-{
-    return totalRotation;
-}

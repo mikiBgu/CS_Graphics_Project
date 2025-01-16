@@ -190,6 +190,10 @@ int main(int argc, char *argv[])
             shader.SetUniformMat4f("u_MVP", mvp);
             shader.SetUniform1i("u_Texture", 0);
 
+            // Toggle between color and texture rendering
+            shader.SetUniform1i("u_UseTexture", true);
+            //rubikCube.Draw(shader);
+
             /* Render the Rubik's Cube */
             rubikCube.UpdateRotation();
             rubikCube.Draw(shader);
