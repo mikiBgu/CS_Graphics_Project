@@ -18,6 +18,15 @@ enum class Face {
     BOTTOM
 };
 
+struct CubeColor {
+    glm::vec3 front;  // Red
+    glm::vec3 back;   // Orange
+    glm::vec3 left;   // Green
+    glm::vec3 right;  // Blue
+    glm::vec3 top;    // White
+    glm::vec3 bottom; // Yellow
+};
+
 class Cube
 {
 private:
@@ -46,7 +55,7 @@ public:
     glm::vec3 GetFaceCenter(Face face) const;
     bool IsOnFace(Face face, const glm::vec3& position) const;
 
-    void UpdateModelMatrix();
+    void UpdateModelMatrix(glm::vec3 axis);
 
     // Getter methods
     glm::vec3 GetPosition() const;
@@ -58,4 +67,6 @@ public:
         modelMatrix = matrix; 
     }
     void clearRotation();
+    //void addRotation(glm::vec3 axis, float angle);
+    //glm::vec3 getRotationAngle();
 };

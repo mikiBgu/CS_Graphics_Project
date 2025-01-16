@@ -35,9 +35,13 @@ void RubikCube::Initialize()
 
 void RubikCube::Draw(Shader &shader) const
 {
-    for (const Cube &cube : cubes)
-    {
-        cube.Draw(shader);
+    bool draw = true; //draw once first and only update when geometry changes - e.g. a rotation
+    if (draw || currentRotation.has_value()) {
+        for (const Cube &cube : cubes)
+        {
+            cube.Draw(shader);
+            draw = false;
+        }
     }
 }
 
@@ -105,12 +109,13 @@ void RubikCube::UpdateRotation()
     // Check if rotation is complete
     if (std::abs(rotation.currentAngle - rotation.targetAngle) < 0.001f)
     {
-        // Clear the current rotation
-        currentRotation.reset();
         for (int index : rotation.faceIndices)
         {
+            //cubes[index].addRotation(rotation.axis, rotation.targetAngle);
             cubes[index].clearRotation();
         }
+        // Clear the current rotation
+        currentRotation.reset();
     }
 }
 
