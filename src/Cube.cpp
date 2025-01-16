@@ -118,7 +118,7 @@ void Cube::Rotate(glm::vec3 axis, float angle)
 
 void Cube::clearRotation()
 {
-    rotation = glm::vec3(0.0f);
+    rotation = glm::round(glm::mod(rotation, 90.0f));
 }
 
 
