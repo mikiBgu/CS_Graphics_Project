@@ -14,6 +14,8 @@
 #include <iostream>
 #include <thread>
 
+#define CUBE_SIZE 3
+
 /* Window size */
 const unsigned int width = 800;
 const unsigned int height = 800;
@@ -82,7 +84,7 @@ int main(int argc, char *argv[])
         glm::mat4 view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
 
         /* Create Rubik's Cube */
-        RubikCube rubikCube(3, "res/textures/plane.png");
+        RubikCube rubikCube(CUBE_SIZE, "res/textures/plane.png");
 
         glm::mat4 rotationMatrix = glm::mat4(1.0f); // Persistent rotation matrix
         const float cubeRotationSpeed = 0.035f; // Speed of rotation
@@ -137,19 +139,25 @@ int main(int argc, char *argv[])
                 {
                     canPressSpace = true; // Allow toggling again when the key is released
                 }
-                // Key handling for rotations (add these to your existing input handling)
+                // Key handling for rotations using the new RotateFace function
                 if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS)
-                    rubikCube.RotateFace(0, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,1,0));   // Top face clockwise
+                    rubikCube.RotateFace(1, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed);  // Top (highest Y-layer)
+
                 if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-                    rubikCube.RotateFace(1, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,1,0));  // Bottom face clockwise
+                    rubikCube.RotateFace(1, 0, clockWise * rotationAngle, faceRotationSpeed);  // Bottom (lowest Y-layer)
+
                 if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS)
-                    rubikCube.RotateFace(2, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(1,0,0));  // Left face clockwise
+                    rubikCube.RotateFace(0, 0, clockWise * rotationAngle, faceRotationSpeed);  // Left (lowest X-layer)
+
                 if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
-                    rubikCube.RotateFace(3, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(1,0,0));  // Right face clockwise
+                    rubikCube.RotateFace(0, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed);  // Right (highest X-layer)
+
                 if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
-                    rubikCube.RotateFace(4, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,0,1));  // Front face clockwise
+                    rubikCube.RotateFace(2, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed);  // Front (highest Z-layer)
+
                 if (glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS)
-                    rubikCube.RotateFace(5, clockWise * rotationAngle, faceRotationSpeed, glm::vec3(0,0,1));  // Back face clockwise
+                    rubikCube.RotateFace(2, 0, clockWise * rotationAngle, faceRotationSpeed);  // Back (lowest Z-layer)
+
                 if (glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS)
                 {
                     if (canPressZ && rotationAngle > 45.0f)
@@ -190,9 +198,6 @@ int main(int argc, char *argv[])
             shader.SetUniformMat4f("u_MVP", mvp);
             shader.SetUniform1i("u_Texture", 0);
 
-            // Toggle between color and texture rendering
-            //shader.SetUniform1i("u_UseTexture", true);
-            //rubikCube.Draw(shader);
 
             /* Render the Rubik's Cube */
             rubikCube.UpdateRotation();
