@@ -1,45 +1,46 @@
 #include "Cube.h"
 #include "VertexBufferLayout.h"
 #include <glm/gtc/matrix_transform.hpp>
-
-// Cube vertex data (positions, colors, texture coordinates)
 static const float vertices[] = {
-    // Positions          // Colors          // Texture Coords
-    // Front face
-    -0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-    0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f,
-    0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f,
-    -0.5f, 0.5f, 0.5f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f,
+    // Positions          // Colors (different for each face)  // Texture Coords
+    // Front face (Red)
+    -0.5f, -0.5f, 0.5f,  1.0f, 0.0f, 0.0f,  0.0f, 0.0f,
+    0.5f, -0.5f, 0.5f,   1.0f, 0.0f, 0.0f,  1.0f, 0.0f,
+    0.5f, 0.5f, 0.5f,    1.0f, 0.0f, 0.0f,  1.0f, 1.0f,
+    -0.5f, 0.5f, 0.5f,   1.0f, 0.0f, 0.0f,  0.0f, 1.0f,
 
-    // Back face
-    -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f,
-    0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f,
-    0.5f, 0.5f, -0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-    -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
+    // Back face (Green)
+    -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,  0.0f, 0.0f,
+    0.5f, -0.5f, -0.5f,  0.0f, 1.0f, 0.0f,  1.0f, 0.0f,
+    0.5f, 0.5f, -0.5f,   0.0f, 1.0f, 0.0f,  1.0f, 1.0f,
+    -0.5f, 0.5f, -0.5f,  0.0f, 1.0f, 0.0f,  0.0f, 1.0f,
 
-    // Left face
-    -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.5f, 0.0f, 0.0f,
-    -0.5f, -0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 1.0f, 0.0f,
-    -0.5f, 0.5f, 0.5f, 1.0f, 0.5f, 0.5f, 1.0f, 1.0f,
-    -0.5f, 0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 1.0f,
+    // Left face (Blue)
+    -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f,  0.0f, 0.0f,
+    -0.5f, -0.5f, 0.5f,  0.0f, 0.0f, 1.0f,  1.0f, 0.0f,
+    -0.5f, 0.5f, 0.5f,   0.0f, 0.0f, 1.0f,  1.0f, 1.0f,
+    -0.5f, 0.5f, -0.5f,  0.0f, 0.0f, 1.0f,  0.0f, 1.0f,
 
-    // Right face
-    0.5f, -0.5f, -0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f,
-    0.5f, -0.5f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 0.0f,
-    0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 1.0f, 1.0f,
-    0.5f, 0.5f, -0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 1.0f,
+    // Right face (Yellow)
+    0.5f, -0.5f, -0.5f,  1.0f, 1.0f, 0.0f,  0.0f, 0.0f,
+    0.5f, -0.5f, 0.5f,   1.0f, 1.0f, 0.0f,  1.0f, 0.0f,
+    0.5f, 0.5f, 0.5f,    1.0f, 1.0f, 0.0f,  1.0f, 1.0f,
+    0.5f, 0.5f, -0.5f,   1.0f, 1.0f, 0.0f,  0.0f, 1.0f,
 
-    // Top face
-    -0.5f, 0.5f, -0.5f, 1.0f, 1.0f, 0.5f, 0.0f, 0.0f,
-    0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 1.0f, 1.0f, 0.0f,
-    0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.5f, 1.0f, 1.0f,
-    -0.5f, 0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 1.0f,
+    // Top face (Magenta)
+    -0.5f, 0.5f, -0.5f,  1.0f, 0.0f, 1.0f,  0.0f, 0.0f,
+    0.5f, 0.5f, -0.5f,   1.0f, 0.0f, 1.0f,  1.0f, 0.0f,
+    0.5f, 0.5f, 0.5f,    1.0f, 0.0f, 1.0f,  1.0f, 1.0f,
+    -0.5f, 0.5f, 0.5f,   1.0f, 0.0f, 1.0f,  0.0f, 1.0f,
 
-    // Bottom face
-    -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.5f, 0.0f, 0.0f,
-    0.5f, -0.5f, -0.5f, 0.5f, 1.0f, 0.5f, 1.0f, 0.0f,
-    0.5f, -0.5f, 0.5f, 0.0f, 0.5f, 1.0f, 1.0f, 1.0f,
-    -0.5f, -0.5f, 0.5f, 1.0f, 0.5f, 0.5f, 0.0f, 1.0f};
+    // Bottom face (Cyan)
+    -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 1.0f,  0.0f, 0.0f,
+    0.5f, -0.5f, -0.5f,  0.0f, 1.0f, 1.0f,  1.0f, 0.0f,
+    0.5f, -0.5f, 0.5f,   0.0f, 1.0f, 1.0f,  1.0f, 1.0f,
+    -0.5f, -0.5f, 0.5f,  0.0f, 1.0f, 1.0f,  0.0f, 1.0f
+};
+
+
 
 // Cube indices (for EBO)
 static const unsigned int indices[] = {
@@ -56,7 +57,15 @@ Cube::Cube(glm::vec3 position, const std::string &texturePath)
     : position(position), rotation(0.0f), modelMatrix(1.0f),
       vbo(vertices, sizeof(vertices)), ebo(indices, sizeof(indices)), texture(texturePath)
 {
-    faceMapping = {0, 1, 2, 3, 4, 5};
+    //faceMapping = {0, 1, 2, 3, 4, 5};
+    faceColors = {
+        glm::vec3(1, 1, 1), // Top (White)
+        glm::vec3(1, 1, 0), // Bottom (Yellow)
+        glm::vec3(1, 0, 0), // Left (Red)
+        glm::vec3(0, 1, 0), // Right (Green)
+        glm::vec3(0, 0, 1), // Front (Blue)
+        glm::vec3(1, 0.5, 0) // Back (Orange)
+    };
 
     vao.Bind();
     vbo.Bind();
@@ -100,6 +109,7 @@ void Cube::UpdateModelMatrix(glm::vec3 axis)
 // Renders the cube
 void Cube::Draw(Shader &shader) const
 {
+
     shader.Bind();
     shader.SetUniformMat4f("u_ModelMatrix", modelMatrix);
     texture.Bind(); // Bind texture before drawing
@@ -113,44 +123,8 @@ void Cube::Draw(Shader &shader) const
 void Cube::Rotate(glm::vec3 axis, float angle)
 {
     rotation += axis * angle;
-    UpdateFaceMapping(axis, angle);
     UpdateModelMatrix(axis);
 }
-
-void Cube::clearRotation()
-{
-    rotation = glm::round(glm::mod(rotation, 90.0f));
-}
-
-
-void Cube::UpdateFaceMapping(const glm::vec3& axis, float angle) {
-    // Initialize a new mapping as the current faceMapping
-    std::array<int, 6> newMapping = faceMapping;
-
-    if (axis == glm::vec3(0, 1, 0)) { // Rotation around Y-axis
-        if (angle > 0) { // Clockwise
-            newMapping = {3, 2, 0, 1, 4, 5}; // Front -> Right, Right -> Back, etc.
-        } else { // Counterclockwise
-            newMapping = {2, 3, 1, 0, 4, 5}; // Front -> Left, Left -> Back, etc.
-        }
-    } else if (axis == glm::vec3(1, 0, 0)) { // Rotation around X-axis
-        if (angle > 0) { // Clockwise
-            newMapping = {5, 4, 2, 3, 0, 1}; // Top -> Back, Bottom -> Front, etc.
-        } else { // Counterclockwise
-            newMapping = {4, 5, 2, 3, 1, 0}; // Top -> Front, Bottom -> Back, etc.
-        }
-    } else if (axis == glm::vec3(0, 0, 1)) { // Rotation around Z-axis
-        if (angle > 0) { // Clockwise
-            newMapping = {0, 1, 5, 4, 2, 3}; // Left -> Top, Top -> Right, etc.
-        } else { // Counterclockwise
-            newMapping = {0, 1, 4, 5, 3, 2}; // Left -> Bottom, Bottom -> Right, etc.
-        }
-    }
-
-    // Apply the updated mapping
-    faceMapping = newMapping;
-}
-
 
 // Getters
 glm::vec3 Cube::GetPosition() const { return position; }
@@ -161,3 +135,33 @@ void Cube::setPosition(glm::vec3 newPosition)
 glm::vec3 Cube::GetRotation() const { return rotation; }
 glm::mat4 Cube::GetModelMatrix() const { return modelMatrix; }
 
+
+std::array<glm::vec3, 6> Cube::GetColors() const {
+    return faceColors;
+}
+
+void Cube::UpdateVertexColors() {
+    std::vector<float> vertices = {
+        // Position      // Color (from faceColors)  // TexCoords
+        -0.5f, -0.5f, -0.5f,  faceColors[5].r, faceColors[5].g, faceColors[5].b,  0.0f, 0.0f, // Back
+         0.5f, -0.5f, -0.5f,  faceColors[5].r, faceColors[5].g, faceColors[5].b,  1.0f, 0.0f, 
+         0.5f,  0.5f, -0.5f,  faceColors[5].r, faceColors[5].g, faceColors[5].b,  1.0f, 1.0f, 
+        -0.5f,  0.5f, -0.5f,  faceColors[5].r, faceColors[5].g, faceColors[5].b,  0.0f, 1.0f,
+
+        -0.5f, -0.5f,  0.5f,  faceColors[4].r, faceColors[4].g, faceColors[4].b,  0.0f, 0.0f, // Front
+         0.5f, -0.5f,  0.5f,  faceColors[4].r, faceColors[4].g, faceColors[4].b,  1.0f, 0.0f, 
+         0.5f,  0.5f,  0.5f,  faceColors[4].r, faceColors[4].g, faceColors[4].b,  1.0f, 1.0f, 
+        -0.5f,  0.5f,  0.5f,  faceColors[4].r, faceColors[4].g, faceColors[4].b,  0.0f, 1.0f,
+
+        // Add similar blocks for Left, Right, Top, Bottom...
+    };
+
+    //glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, vertices.size() * sizeof(float), vertices.data());
+}
+
+
+void Cube::SetColors(const std::array<glm::vec3, 6> &colors) {
+    faceColors = colors;
+    UpdateVertexColors();
+}
