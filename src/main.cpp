@@ -14,6 +14,8 @@
 #include <iostream>
 #include <thread>
 
+#include <CubeMixer.h>
+
 #define CUBE_SIZE 3
 
 /* Window size */
@@ -87,7 +89,7 @@ int main(int argc, char *argv[])
         RubikCube rubikCube(CUBE_SIZE, "res/textures/plane.png");
 
         glm::mat4 rotationMatrix = glm::mat4(1.0f); // Persistent rotation matrix
-        const float cubeRotationSpeed = 0.035f; // Speed of rotation
+        const float cubeRotationSpeed = 0.035f;     // Speed of rotation
 
         int clockWise = 1;
 
@@ -96,13 +98,19 @@ int main(int argc, char *argv[])
         bool canPressSpace = true;
         bool canPressZ = true;
         bool canPressA = true;
-        
+
+        // Mix the Rubik's Cube
+        int numMoves = 20; // Number of random moves for shuffling
+        std::cout << "Mixing the cube with " << numMoves << " random moves..." << std::endl;
+        CubeMixer::MixCube(rubikCube, 20, window, shader, proj, view);
+        std::cout << "Cube mixed successfully!" << std::endl;
 
         while (!glfwWindowShouldClose(window))
         {
             /* Handle camera movement */
-            if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS){
-                if(glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+            if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS)
+            {
+                if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
                 {
                     cameraPosition.z += 0.1f; // Move forward
                     view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -125,13 +133,14 @@ int main(int argc, char *argv[])
                     rotationMatrix *= incrementalRotation;
                 }
             }
-            else {
+            else
+            {
                 if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
                 {
                     if (canPressSpace)
                     {
                         clockWise *= -1;
-                        std::printf("Direction changed %d \n", clockWise);  
+                        std::printf("Direction changed %d \n", clockWise);
                         canPressSpace = false; // Prevent further toggling until key is released
                     }
                 }
@@ -141,29 +150,29 @@ int main(int argc, char *argv[])
                 }
                 // Key handling for rotations using the new RotateFace function
                 if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS)
-                    rubikCube.RotateFace(1, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed);  // Top (highest Y-layer)
+                    rubikCube.RotateFace(1, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed); // Top (highest Y-layer)
 
                 if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-                    rubikCube.RotateFace(1, 0, clockWise * rotationAngle, faceRotationSpeed);  // Bottom (lowest Y-layer)
+                    rubikCube.RotateFace(1, 0, clockWise * rotationAngle, faceRotationSpeed); // Bottom (lowest Y-layer)
 
                 if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS)
-                    rubikCube.RotateFace(0, 0, clockWise * rotationAngle, faceRotationSpeed);  // Left (lowest X-layer)
+                    rubikCube.RotateFace(0, 0, clockWise * rotationAngle, faceRotationSpeed); // Left (lowest X-layer)
 
                 if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
-                    rubikCube.RotateFace(0, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed);  // Right (highest X-layer)
+                    rubikCube.RotateFace(0, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed); // Right (highest X-layer)
 
                 if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
-                    rubikCube.RotateFace(2, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed);  // Front (highest Z-layer)
+                    rubikCube.RotateFace(2, CUBE_SIZE - 1, clockWise * rotationAngle, faceRotationSpeed); // Front (highest Z-layer)
 
                 if (glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS)
-                    rubikCube.RotateFace(2, 0, clockWise * rotationAngle, faceRotationSpeed);  // Back (lowest Z-layer)
+                    rubikCube.RotateFace(2, 0, clockWise * rotationAngle, faceRotationSpeed); // Back (lowest Z-layer)
 
                 if (glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS)
                 {
                     if (canPressZ && rotationAngle > 45.0f)
                     {
                         rotationAngle /= 2;
-                        std::printf("Rotation angle halved %f \n", rotationAngle);  
+                        std::printf("Rotation angle halved %f \n", rotationAngle);
                         canPressZ = false; // Prevent further toggling until key is released
                     }
                 }
@@ -176,7 +185,7 @@ int main(int argc, char *argv[])
                     if (canPressA && rotationAngle < 180.0f)
                     {
                         rotationAngle *= 2;
-                        std::printf("Rotation angle doubled %f \n", rotationAngle);  
+                        std::printf("Rotation angle doubled %f \n", rotationAngle);
                         canPressA = false; // Prevent further toggling until key is released
                     }
                 }
@@ -184,6 +193,14 @@ int main(int argc, char *argv[])
                 {
                     canPressA = true; // Allow toggling again when the key is released
                 }
+                // if (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS)
+                // {
+                //     // Mix the Rubik's Cube
+                //     int numMoves = 20; // Number of random moves for shuffling
+                //     std::cout << "Mixing the cube with " << numMoves << " random moves..." << std::endl;
+                //     CubeMixer::MixCube(rubikCube, numMoves);
+                //     std::cout << "Cube mixed successfully!" << std::endl;
+                // }
             }
             /* Set background color */
             GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));
@@ -197,7 +214,6 @@ int main(int argc, char *argv[])
             shader.Bind();
             shader.SetUniformMat4f("u_MVP", mvp);
             shader.SetUniform1i("u_Texture", 0);
-
 
             /* Render the Rubik's Cube */
             rubikCube.UpdateRotation();
