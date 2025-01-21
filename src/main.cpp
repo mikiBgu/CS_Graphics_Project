@@ -19,6 +19,7 @@
 /* Window size */
 const unsigned int width = 800;
 const unsigned int height = 800;
+const float FOVdegree = 45.0f;  // Field Of View Angle
 const float near = 0.1f;
 const float far = 100.0f;
 
@@ -74,14 +75,22 @@ int main(int argc, char *argv[])
         Texture texture("res/textures/plane.png");
         texture.Bind(0);
 
-        /* Create camera and set perspective */
-        Camera camera(width, height);
-        glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)width / height, near, far);
-        camera.EnableInputs(window);
+        // /* Create camera and set perspective */
+        // Camera camera(width, height);
+        //glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)width / height, near, far);
+        // camera.EnableInputs(window);
 
-        /* Set initial camera position (Move back to see the whole cube) */
-        glm::vec3 cameraPosition = glm::vec3(0.0f, 0.0f, 8.0f); // Move camera further back
-        glm::mat4 view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        // /* Set initial camera position (Move back to see the whole cube) */
+        // glm::vec3 cameraPosition = glm::vec3(0.0f, 0.0f, 8.0f); // Move camera further back
+        // glm::mat4 view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+                /* Create camera */
+        Camera camera(width, height);
+        camera.SetPerspective(FOVdegree, near, far);
+        // camera.SetOrthographic(near, far);
+        camera.TranslateProjection(glm::vec3(0.0f, 0.0f, -10.0f));
+        glm::mat4 proj = camera.GetProjectionMatrix();
+        glm::mat4 view = camera.GetViewMatrix();
+        camera.EnableInputs(window);
 
         /* Create Rubik's Cube */
         RubikCube rubikCube(CUBE_SIZE, "res/textures/plane.png");
@@ -96,22 +105,32 @@ int main(int argc, char *argv[])
         bool canPressSpace = true;
         bool canPressZ = true;
         bool canPressA = true;
+
+        float rotationAngleMouse = 0.0f;
+        double prevTime = glfwGetTime();
         
 
         while (!glfwWindowShouldClose(window))
         {
+            /* Simple timer */
+            double crntTime = glfwGetTime();
+            if (crntTime - prevTime >= 1 / 60)
+            {
+                rotationAngleMouse += 1.0f;
+                prevTime = crntTime;
+            }
             /* Handle camera movement */
             if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS){
-                if(glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-                {
-                    cameraPosition.z += 0.1f; // Move forward
-                    view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-                }
-                if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-                {
-                    cameraPosition.z -= 0.1f; // Move backward
-                    view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-                }
+                // if(glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+                // {
+                //     cameraPosition.z += 0.1f; // Move forward
+                //     view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+                // }
+                // if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+                // {
+                //     cameraPosition.z -= 0.1f; // Move backward
+                //     view = glm::lookAt(cameraPosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+                // }
                 if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
                 {
                     // Rotate left (negative Y axis)
@@ -189,6 +208,9 @@ int main(int argc, char *argv[])
             GLCall(glClearColor(0.0f, 0.0f, 0.0f, 1.0f));
             GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
 
+            proj = camera.GetProjectionMatrix();
+            view = camera.GetViewMatrix();
+
             /* Update transformations */
             glm::mat4 model = rotationMatrix;
             glm::mat4 mvp = proj * view * model;
@@ -196,7 +218,7 @@ int main(int argc, char *argv[])
             /* Update shader */
             shader.Bind();
             shader.SetUniformMat4f("u_MVP", mvp);
-            shader.SetUniform1i("u_Texture", 0);
+            //shader.SetUniform1i("u_Texture", 0);
 
 
             /* Render the Rubik's Cube */
