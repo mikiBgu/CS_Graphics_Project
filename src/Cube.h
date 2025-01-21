@@ -38,6 +38,7 @@ private:
     Texture texture;  // Texture applied to the cube
     VertexArray vao;  // Stores the Vertex Array Object (VAO)
     std::array<glm::vec3, 6> faceColors;
+    std::vector<float> GenerateVertices(const glm::vec3& pos);
     
 
 public:

@@ -23,23 +23,41 @@ private:
     struct ActiveRotation {
         std::vector<int> faceIndices;
         glm::vec3 axis;
-        glm::vec3 pivot;
         float currentAngle;
         float targetAngle;
         float speed;
         std::vector<CubeState> initialStates;  // Store initial states of rotating cubes
     };
 
+    enum class CubeColor {
+        WHITE,
+        YELLOW,
+        RED,
+        ORANGE,
+        GREEN,
+        BLUE,
+        NONE  // For internal cubes that aren't visible
+    };
+
+    struct CubeletColors {
+        CubeColor right;   // +X face
+        CubeColor left;    // -X face
+        CubeColor top;     // +Y face
+        CubeColor bottom;  // -Y face
+        CubeColor front;   // +Z face
+        CubeColor back;    // -Z face
+    };
+
     std::optional<ActiveRotation> currentRotation;
-    // struct Vec3Hash {
-    //     std::size_t operator()(const glm::vec3 &v) const {
-    //         return std::hash<float>()(v.x) ^ std::hash<float>()(v.y) ^ std::hash<float>()(v.z);
-    //     }
-    // };
-    //std::unordered_map<glm::vec3, std::array<glm::vec3, 6>, Vec3Hash> colorMap;
 
     void Initialize(); // Initializes the cube structure
-    void LockUnlockFace(int axis, int layerIndex);
+    std::vector<CubeletColors> cubeColors;
+    
+    // Helper method to initialize colors
+    void InitializeColors();
+    
+    // Helper to get the color for a specific face
+    glm::vec4 GetColorVector(CubeColor color) const;
 
 public:
     RubikCube(int size, const std::string &texturePath);
@@ -53,4 +71,5 @@ public:
     void UpdateRotation();
     bool IsRotating() const { return currentRotation.has_value(); }
     bool ValidateFace(const std::vector<int>& indices);
+    
 };

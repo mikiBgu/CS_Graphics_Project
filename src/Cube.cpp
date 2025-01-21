@@ -83,9 +83,11 @@ Cube::Cube(glm::vec3 position, const std::string &texturePath)
     vbo.Unbind();
     ebo.Unbind();
 
-    UpdateModelMatrix(glm::vec3(1,0,0));
-    UpdateModelMatrix(glm::vec3(0,1,0));
-    UpdateModelMatrix(glm::vec3(0,0,1));
+    modelMatrix = glm::translate(modelMatrix, position);
+
+    // UpdateModelMatrix(glm::vec3(1,0,0));
+    // UpdateModelMatrix(glm::vec3(0,1,0));
+    // UpdateModelMatrix(glm::vec3(0,0,1));
 }
 
 // Destructor
@@ -94,16 +96,25 @@ Cube::~Cube() {}
 // Updates the model transformation matrix
 void Cube::UpdateModelMatrix(glm::vec3 axis)
 {
-    // Reset the model matrix to the identity matrix
+    // // Reset the model matrix to the identity matrix
     modelMatrix = glm::mat4(1.0f);
 
-    // Apply translation to the position
+    // // // Apply translation to the position
     modelMatrix = glm::translate(modelMatrix, position);
 
-    // Apply rotation around the local axes
+    // // Apply rotation around the local axes
+    // modelMatrix = glm::rotate(modelMatrix, glm::radians(glm::dot(rotation, axis)), axis);
+
+    //modelMatrix = glm::mat4(1.0f);
+
+    // Move the cube to the origin
+
+    // Apply rotation
     modelMatrix = glm::rotate(modelMatrix, glm::radians(glm::dot(rotation, axis)), axis);
-    // modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.y), glm::vec3(0, 1, 0));
-    // modelMatrix = glm::rotate(modelMatrix, glm::radians(rotation.z), glm::vec3(0, 0, 1));
+
+    // Move the cube back to its position
+    //modelMatrix = glm::translate(modelMatrix, -position);
+
 }
 
 // Renders the cube

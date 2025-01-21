@@ -40,12 +40,72 @@ void RubikCube::Draw(Shader &shader) const
 {
     bool draw = true; //draw once first and only update when geometry changes - e.g. a rotation
     if (draw || currentRotation.has_value()) {
+        // for (const Cube &cube : cubes)
+        // {
+        //     cube.Draw(shader);
+        // }
         for (const Cube &cube : cubes)
         {
-            cube.Draw(shader);
+            glm::vec3 pos = cube.GetPosition();
+
+            int x = static_cast<int>(pos.x + size / 2.0f - 0.5f);
+            int y = static_cast<int>(pos.y + size / 2.0f - 0.5f);
+            int z = static_cast<int>(pos.z + size / 2.0f - 0.5f);
+
+            // Check if the cube is on the outermost layer
+            if (x == 0 || x == 1 || x == size - 2 || x == size - 1 ||
+                y == 0 || y == 1 || y == size - 2 || y == size - 1 ||
+                z == 0 || z == 1 || z == size - 2 || z == size - 1)
+            {
+                cube.Draw(shader);
+            }
         }
         draw = false;
     }
+}
+
+void RubikCube::InitializeColors() {
+    cubeColors.clear();
+    cubeColors.resize(size * size * size);
+
+    for (int x = 0; x < size; ++x) {
+        for (int y = 0; y < size; ++y) {
+            for (int z = 0; z < size; ++z) {
+                int index = x + y * size + z * size * size;
+                CubeletColors colors = {
+                    CubeColor::NONE,  // Initialize all faces to NONE
+                    CubeColor::NONE,
+                    CubeColor::NONE,
+                    CubeColor::NONE,
+                    CubeColor::NONE,
+                    CubeColor::NONE
+                };
+
+                // Assign colors only to outer faces
+                if (x == size - 1) colors.right = CubeColor::RED;
+                if (x == 0) colors.left = CubeColor::ORANGE;
+                if (y == size - 1) colors.top = CubeColor::WHITE;
+                if (y == 0) colors.bottom = CubeColor::YELLOW;
+                if (z == size - 1) colors.front = CubeColor::GREEN;
+                if (z == 0) colors.back = CubeColor::BLUE;
+
+                cubeColors[index] = colors;
+            }
+        }
+    }
+}
+
+glm::vec4 RubikCube::GetColorVector(CubeColor color) const {
+    switch (color) {
+        case CubeColor::WHITE: return glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
+        case CubeColor::YELLOW: return glm::vec4(1.0f, 1.0f, 0.0f, 1.0f);
+        case CubeColor::RED: return glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
+        case CubeColor::ORANGE: return glm::vec4(1.0f, 0.5f, 0.0f, 1.0f);
+        case CubeColor::GREEN: return glm::vec4(0.0f, 1.0f, 0.0f, 1.0f);
+        case CubeColor::BLUE: return glm::vec4(0.0f, 0.0f, 1.0f, 1.0f);
+        case CubeColor::NONE: return glm::vec4(0.2f, 0.2f, 0.2f, 1.0f);
+    }
+    return glm::vec4(0.0f);
 }
 
 
@@ -69,34 +129,16 @@ void RubikCube::RotateFace(int axis, int layerIndex, float targetAngleDegrees, f
     if (targetAngleDegrees == 45.0f || targetAngleDegrees == -45.0f)
     {
         booleanLock ^= (1 << (axis * size + layerIndex)); // Lock/unlock current slot
-        
-        // Debug: Print booleanLock after XOR operation
-        std::cout << "booleanLock (after XOR) (binary): " << std::bitset<64>(booleanLock) << std::endl;
-
-        if ((booleanLock & bitMask) == bitMask)
-        {
-            booleanLock = 0;
-
-            // Debug: Print booleanLock after resetting to 0
-            std::cout << "booleanLock (reset) (binary): " << std::bitset<64>(booleanLock) << std::endl;
-        }
+        std::cout << "booleanLock (after locking) (binary): " << std::bitset<64>(booleanLock) << std::endl;
     }
 
     std::vector<int> faceIndices = GetFaceIndices(axis, layerIndex);
     glm::vec3 rotationAxis = GetFaceAxis(axis);
 
-    // Calculate pivot point for the rotation
-    glm::vec3 pivot(0.0f);
-    for (int index : faceIndices) {
-        pivot += cubes[index].GetPosition();
-    }
-    pivot /= static_cast<float>(faceIndices.size());
-
     // Initialize the rotation
     currentRotation = ActiveRotation{
         faceIndices,
         rotationAxis,
-        pivot,
         0.0f,
         glm::radians(targetAngleDegrees),
         glm::radians(speedDegreesPerFrame)
@@ -116,15 +158,10 @@ void RubikCube::UpdateRotation()
     float remainingAngle = rotation.targetAngle - rotation.currentAngle;
     float frameRotation = glm::sign(remainingAngle) * 
                          glm::min(std::abs(remainingAngle), rotation.speed);
+    glm::mat4 rotationMatrix = glm::rotate(glm::mat4(1.0f), frameRotation, rotation.axis); // Step 2: Rotate
+                               
     
-    // Create rotation matrix for this frame
-    glm::mat4 rotationMatrix = glm::translate(glm::mat4(1.0f), rotation.pivot) * // Step 1: Translate to pivot
-                               glm::rotate(glm::mat4(1.0f), frameRotation, rotation.axis) * // Step 2: Rotate
-                               glm::translate(glm::mat4(1.0f), -rotation.pivot); // Step 3: Translate back
 
-    // Apply rotation to all cubes in the face
-
-    //std::unordered_map<glm::vec3, std::array<glm::vec3, 6>, Vec3Hash> newColorMap;
 
     for (int index : rotation.faceIndices)
     {
@@ -132,19 +169,11 @@ void RubikCube::UpdateRotation()
         glm::vec4 rotatedPos = rotationMatrix * glm::vec4(cubes[index].GetPosition(), 1.0f);
         glm::vec3 newPosition = glm::vec3(rotatedPos);
         cubes[index].setPosition(newPosition);
-        //newColorMap[newPosition] = colorMap[cubes[index].GetPosition()];
         
         // Rotate orientation
         cubes[index].Rotate(rotation.axis, glm::degrees(frameRotation));
     }
 
-    //colorMap = std::move(newColorMap);
-
-    // Apply updated colors
-    // for (int index : rotation.faceIndices) {
-    //     glm::vec3 newPos = cubes[index].GetPosition();
-    //     //cubes[index].SetColors(colorMap[newPos]);
-    // }
 
     // Update current angle
     rotation.currentAngle += frameRotation;
@@ -212,15 +241,5 @@ glm::vec3 RubikCube::GetFaceAxis(int axis) const
     case 1: return glm::vec3(0, 1, 0); // Y-axis
     case 2: return glm::vec3(0, 0, 1); // Z-axis
     default: return glm::vec3(0, 0, 0);
-    }
-}
-
-void RubikCube::LockUnlockFace(int axis, int layerIndex)
-{
-    uint64_t offset = (1 << size) - 1;
-    booleanLock ^= (1 << (axis * size + layerIndex));
-    if ((booleanLock & (offset << (axis*size))) == (uint64_t)(offset << (axis*size)))
-    {
-        booleanLock &= ~(offset << (axis*size));
     }
 }
