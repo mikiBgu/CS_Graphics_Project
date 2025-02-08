@@ -50,19 +50,17 @@ private:
 
     std::optional<ActiveRotation> currentRotation;
 
-    void Initialize(); // Initializes the cube structure
+    void Initialize(Shader &shader); // Initializes the cube structure
     std::vector<CubeletColors> cubeColors;
     
     // Helper method to initialize colors
-    void InitializeColors();
+    //void InitializeColors();
     
-    // Helper to get the color for a specific face
-    glm::vec4 GetColorVector(CubeColor color) const;
 
 public:
-    RubikCube(int size, const std::string &texturePath);
+    RubikCube(int size, const std::string &texturePath, Shader &shader);
 
-    void Draw(Shader &shader) const;                // Draws the entire Rubik's Cube
+    void Draw(Shader &shader, Camera &camera) const;                // Draws the entire Rubik's Cube
     //void RotateFace(int faceIndex, bool clockwise); // Rotates a specific face
 
     std::vector<int> GetFaceIndices(int axis, int layerIndex); // Returns indices of cubes in a given face

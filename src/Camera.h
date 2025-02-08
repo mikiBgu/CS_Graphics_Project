@@ -49,7 +49,7 @@ class Camera
 
         // Adjust the speed of the camera and it's sensitivity when looking around
         float m_KeySensitivity = 0.4f;
-        float m_MouseSensitivity = 0.05f;
+        float m_MouseSensitivity = 0.005f;
         float m_ScrollSensitivity = 1.0f;
     public:
         Camera(int width, int height)
