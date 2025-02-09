@@ -69,5 +69,6 @@ public:
     void UpdateRotation();
     bool IsRotating() const { return currentRotation.has_value(); }
     bool ValidateFace(const std::vector<int>& indices);
+    int GetCubeIndex(int x, int y, int z);
     
 };

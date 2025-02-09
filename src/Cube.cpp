@@ -75,7 +75,7 @@ Cube::Cube(glm::vec3 position, const std::string &texturePath, Shader &shader)
     vbo.Unbind();
     ebo.Unbind();
 
-    modelMatrix = glm::translate(glm::mat4(1.0f), position);
+    modelMatrix = glm::translate(glm::mat4(1.0f), position - glm::vec3(0.5f));
     shader.Bind();
     shader.SetUniformMat4f("u_ModelMatrix", modelMatrix);
 
@@ -88,13 +88,13 @@ Cube::~Cube() {}
 void Cube::UpdateModelMatrix(glm::vec3 axis)
 {
 
-    glm::vec3 pivot = glm::vec3(1.0f);  // Center of the entire Rubik's Cube
+    //glm::vec3 pivot = glm::vec3(0.25f, 0.0f, 0.0f);  // Center of the entire Rubik's Cube
 
-    glm::mat4 translateToPivot = glm::translate(glm::mat4(1.0f), -pivot);
+    //glm::mat4 translateToPivot = glm::translate(glm::mat4(1.0f), -pivot);
     glm::mat4 rotateAroundPivot = glm::rotate(glm::mat4(1.0f), glm::radians(glm::dot(rotation, axis)), axis);
-    glm::mat4 translateBack = glm::translate(glm::mat4(1.0f), pivot);
+    //glm::mat4 translateBack = glm::translate(glm::mat4(1.0f), pivot);
 
-    modelMatrix = translateBack * rotateAroundPivot * translateToPivot * glm::translate(glm::mat4(1.0f), position);
+    modelMatrix = rotateAroundPivot * glm::translate(glm::mat4(1.0f), position - glm::vec3(0.5f));
 
 }
 

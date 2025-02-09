@@ -40,10 +40,6 @@ void RubikCube::Draw(Shader &shader, Camera &camera) const
 {
     bool draw = true; //draw once first and only update when geometry changes - e.g. a rotation
     if (draw || currentRotation.has_value()) {
-        // for (const Cube &cube : cubes)
-        // {
-        //     cube.Draw(shader);
-        // }
         for (const Cube &cube : cubes)
         {
             glm::vec3 pos = cube.GetPosition();
@@ -116,19 +112,12 @@ void RubikCube::UpdateRotation()
     float remainingAngle = rotation.targetAngle - rotation.currentAngle;
     float frameRotation = glm::sign(remainingAngle) * 
                          glm::min(std::abs(remainingAngle), rotation.speed);
-    //glm::mat4 rotationMatrix = glm::rotate(glm::mat4(1.0f), frameRotation, rotation.axis); // Step 2: Rotate
                                
     
 
 
     for (int index : rotation.faceIndices)
     {
-        // Rotate position
-        //glm::vec4 rotatedPos = rotationMatrix * glm::vec4(cubes[index].GetPosition(), 1.0f);
-        //glm::vec3 newPosition = glm::vec3(rotatedPos);
-        //cubes[index].setPosition(newPosition);
-        
-        // Rotate orientation
         cubes[index].Rotate(rotation.axis, glm::degrees(frameRotation));
     }
 
@@ -143,91 +132,34 @@ void RubikCube::UpdateRotation()
     }
 }
 
-// std::vector<int> RubikCube::GetFaceIndices(int axis, int layerIndex) {
-//     std::vector<int> indices;
-//     const float EPSILON = 0.01f; // Smaller tolerance for better precision
 
-//     // Calculate the expected position of the layer
-//     float layerPosition = (layerIndex - (size - 1) / 2.0f); // Adjusted for center alignment
-
-//     for (size_t i = 0; i < cubes.size(); ++i) {
-//         glm::vec3 pos = cubes[i].GetPosition();
-//         //glm::mat4 model = cubes[i].GetModelMatrix();
-
-//         //pos = glm::vec3(model * glm::vec4(pos, 1.0f));
-
-
-
-//         // Check if the cube belongs to the specified layer along the given axis
-//         switch (axis) {
-//             case 0: // X-axis layers
-//                 if (std::abs(pos.x - layerPosition) <= EPSILON) {
-//                     indices.push_back(i);
-//                 }
-//                 break;
-//             case 1: // Y-axis layers
-//                 if (std::abs(pos.y - layerPosition) <= EPSILON) {
-//                     indices.push_back(i);
-//                 }
-//                 break;
-//             case 2: // Z-axis layers
-//                 if (std::abs(pos.z - layerPosition) <= EPSILON) {
-//                     indices.push_back(i);
-//                 }
-//                 break;
-//             default:
-//                 std::cerr << "Invalid axis: " << axis << std::endl;
-//                 break;
-//         }
-//     }
-
-//     // Debugging: Print the number of cubes in the layer
-//     std::cout << "Axis " << axis << ", Layer " << layerIndex
-//               << " contains " << indices.size() << " cubes" << std::endl;
-
-//     return indices;
-// }
 
 std::vector<int> RubikCube::GetFaceIndices(int axis, int layerIndex) {
     std::vector<int> indices;
-    const float EPSILON = 0.01f; // Smaller tolerance for better precision
 
-    // Calculate the expected position of the layer
-    float layerPosition = (layerIndex - (size - 1) / 2.0f); // Adjusted for center alignment
+    // Convert layerIndex (0,1,2) to actual cube position (-1,0,1)
+    float mappedPosition = (layerIndex - 1.5f);
+    const float EPSILON = 0.01f; // Small tolerance for floating-point precision
 
     for (size_t i = 0; i < cubes.size(); ++i) {
-        glm::vec3 pos = cubes[i].GetPosition();
+        // Extract world-space position from the model matrix
+        glm::vec3 worldPos = glm::translate(cubes[i].GetModelMatrix(), glm::vec3(0.0f)) * glm::vec4(0, 0, 0, 1);
 
         // Check if the cube belongs to the specified layer along the given axis
-        switch (axis) {
-            case 0: // X-axis layers
-                if (std::abs(pos.x - layerPosition) <= EPSILON) {
-                    indices.push_back(i);
-                }
-                break;
-            case 1: // Y-axis layers
-                if (std::abs(pos.y - layerPosition) <= EPSILON) {
-                    indices.push_back(i);
-                }
-                break;
-            case 2: // Z-axis layers
-                if (std::abs(pos.z - layerPosition) <= EPSILON) {
-                    indices.push_back(i);
-                }
-                break;
-            default:
-                std::cerr << "Invalid axis: " << axis << std::endl;
-                break;
+        if ((axis == 0 && std::abs(worldPos.x - mappedPosition) <= EPSILON) ||
+            (axis == 1 && std::abs(worldPos.y - mappedPosition) <= EPSILON) ||
+            (axis == 2 && std::abs(worldPos.z - mappedPosition) <= EPSILON)) {
+            indices.push_back(i);
         }
     }
 
-    // Debugging: Print the number of cubes in the layer (optional)
-    // std::cout << "Axis " << axis << ", Layer " << layerIndex
-    //           << " contains " << indices.size() << " cubes" << std::endl;
+    // Debugging output
+    std::cout << "Axis " << axis << ", Layer " << layerIndex
+              << " (Mapped to position " << mappedPosition << ") contains "
+              << indices.size() << " cubes" << std::endl;
 
     return indices;
 }
-
 
 
 bool RubikCube::ValidateFace(const std::vector<int>& indices)
