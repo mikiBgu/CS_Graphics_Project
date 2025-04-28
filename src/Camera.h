@@ -40,13 +40,22 @@ class Camera
         float m_Right = 1.0f * 2.0f;
         float m_Bottom = -1.0f * 2.0f; 
         float m_Top = 1.0f * 2.0f;
-    public:
+
+        
+        public:
         // Prevent the camera from jumping around when first clicking left click
         double m_OldMouseX = 0.0;
         double m_OldMouseY = 0.0;
+        //double m_OldMouseZ = 0.0;
         double m_NewMouseX = 0.0;
         double m_NewMouseY = 0.0;
+        //double m_NewMouseZ = 0.0;
+        float deltaTime = 0.0f;	// Time between current frame and last frame
+        float lastFrame = 0.0f; // Time of last frame
 
+        float yaw = -90.0f;
+        float pitch = 0.0f;
+        
         // Adjust the speed of the camera and it's sensitivity when looking around
         float m_KeySensitivity = 0.4f;
         float m_MouseSensitivity = 0.05f;

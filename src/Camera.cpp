@@ -10,6 +10,7 @@ void Camera::SetPerspective(float FOVdegree, float near, float far)
     // Rest Projection and View matrices
     m_Projection = glm::perspective(glm::radians(FOVdegree), m_Aspect, near, far);
     m_View = glm::lookAt(m_Position, m_Position + m_Orientation, m_Up);
+    //deltaTime = glfwGetTime();
 }
 
 void Camera::SetOrthographic(float near, float far)
@@ -20,6 +21,7 @@ void Camera::SetOrthographic(float near, float far)
     // Rest Projection and View matrices
     m_Projection = glm::ortho(m_Left, m_Right, m_Bottom, m_Top, near, far);
     m_View = lookAt(m_Position, m_Position + m_Orientation, m_Up);
+    //deltaTime = glfwGetTime();
 }
 
 void Camera::TranslateProjection(glm::vec3 trans)
@@ -54,22 +56,26 @@ void KeyCallback(GLFWwindow* window, int key, int scanCode, int action, int mods
         return;
     }
 
-    float sensitivity = camera->m_KeySensitivity;
+    // float currentFrame = glfwGetTime();
+    // camera->deltaTime = currentFrame - camera->lastFrame;
+    // camera->lastFrame = currentFrame;  
+
+    float sensitivity = camera->m_KeySensitivity * camera->deltaTime * 30;
 
     if (action == GLFW_PRESS || action == GLFW_REPEAT)
     {
         switch (key)
         {
-            case GLFW_KEY_UP:
-                camera->TranslateView(glm::vec3(0.0f, -sensitivity, 0.0f));
+            case GLFW_KEY_W:
+                camera->TranslateView(glm::vec3(0.0f, 0.0f, sensitivity));
                 break;
-            case GLFW_KEY_DOWN:
-                camera->TranslateView(glm::vec3(0.0f, sensitivity, 0.0f));
+            case GLFW_KEY_S:
+                camera->TranslateView(glm::vec3(0.0f, 0.0f, -sensitivity));
                 break;
-            case GLFW_KEY_LEFT:
+            case GLFW_KEY_A:
                 camera->TranslateView(glm::vec3(sensitivity, 0.0f, 0.0f));
                 break;
-            case GLFW_KEY_RIGHT:
+            case GLFW_KEY_D:
                 camera->TranslateView(glm::vec3(-sensitivity, 0.0f, 0.0f));
                 break;
             default:
@@ -86,25 +92,40 @@ void CursorPosCallback(GLFWwindow* window, double currMouseX, double currMouseY)
         return;
     }
 
-    float sensitivity = camera->m_MouseSensitivity;
+    float sensitivity = camera->m_MouseSensitivity / 100.0f;
 
-    camera->m_NewMouseX = camera->m_OldMouseX - currMouseX;
+    camera->m_NewMouseX = currMouseX - camera->m_OldMouseX;
     camera->m_NewMouseY = camera->m_OldMouseY - currMouseY;
     camera->m_OldMouseX = currMouseX;
     camera->m_OldMouseY = currMouseY;
+
+    float xoffset = camera->m_NewMouseX * sensitivity;
+    float yoffset = camera->m_NewMouseY * sensitivity;
+
+    camera->yaw += xoffset;
+    camera->pitch += yoffset;
+
+    if(camera->pitch > 89.0f)
+        camera->pitch = 89.0f;
+    if(camera->pitch < -89.0f)
+        camera->pitch = -89.0f;
 
     if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
     {
         glm::mat3 viewRotateInverse = glm::transpose(glm::mat3(camera->GetViewMatrix()));
 
-        camera->TranslateView(viewRotateInverse * glm::vec3((float) camera->m_NewMouseX * sensitivity, (float) -camera->m_NewMouseY * sensitivity, 0.0f));
+        //camera->TranslateView(viewRotateInverse * glm::vec3((float) camera->m_NewMouseX * sensitivity, (float) -camera->m_NewMouseY * sensitivity, 0.0f));
+        //camera->TranslateProjection(glm::vec3((float) camera->m_NewMouseX * sensitivity, (float) -camera->m_NewMouseY * sensitivity, 0.0f));
+        camera->TranslateView(glm::vec3(cos(glm::radians(camera->yaw)) * cos(glm::radians(camera->pitch)), sin(glm::radians(camera->pitch)), sin(glm::radians(camera->yaw)) * cos(glm::radians(camera->pitch))));
     }
-    else if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
-    {
-        glm::mat3 viewRotateInverse = glm::transpose(glm::mat3(camera->GetViewMatrix()));
-        camera->RotateView((float) camera->m_NewMouseX * sensitivity, viewRotateInverse * glm::vec3(0.0f, -1.0f, 0.0f));
-        camera->RotateView((float) camera->m_NewMouseY * sensitivity, viewRotateInverse * glm::vec3(-1.0f, 0.0f, 0.0f));
-    }
+    // else if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
+    // {
+    //     glm::mat3 viewRotateInverse = glm::transpose(glm::mat3(camera->GetViewMatrix()));
+    //     camera->RotateView((float) camera->m_NewMouseX * sensitivity, viewRotateInverse * glm::vec3(0.0f, -1.0f, 0.0f));
+    //     camera->RotateView((float) camera->m_NewMouseY * sensitivity, viewRotateInverse * glm::vec3(-1.0f, 0.0f, 0.0f));
+    // }
+    // glm::mat3 viewRotateInverse = glm::transpose(glm::mat3(camera->GetViewMatrix()));
+    // camera->TranslateView(viewRotateInverse * glm::vec3(camera->m_NewMouseX * sensitivity, -camera->m_NewMouseY * sensitivity, 0.0f));
 }
 
 void ScrollCallback(GLFWwindow* window, double scrollOffsetX, double scrollOffsetY)
