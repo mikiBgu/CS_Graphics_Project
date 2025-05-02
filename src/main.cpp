@@ -108,6 +108,8 @@ int main(int argc, char *argv[])
 
         float rotationAngleMouse = 0.0f;
         double prevTime = glfwGetTime();
+
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
         
 
         while (!glfwWindowShouldClose(window))

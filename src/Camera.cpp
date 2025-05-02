@@ -10,7 +10,7 @@ void Camera::SetPerspective(float FOVdegree, float near, float far)
     // Rest Projection and View matrices
     m_Projection = glm::perspective(glm::radians(FOVdegree), m_Aspect, near, far);
     m_View = glm::lookAt(m_Position, m_Position + m_Orientation, m_Up);
-    //deltaTime = glfwGetTime();
+    //deltaTime = glfwGetTime();    
 }
 
 void Camera::SetOrthographic(float near, float far)
@@ -44,14 +44,30 @@ void Camera::RotateView(float angle, glm::vec3 rot)
     m_View = glm::rotate(m_View, angle, rot);
 }
 
-void Camera::UpdateView(glm::vec3 new_view)
+void Camera::UpdateView()
 {
-    m_View = glm::lookAt(m_Position, m_Position + glm::normalize(new_view), m_Up);
+    m_View = glm::lookAt(m_Position, m_Position + m_Orientation, m_Up);
 }
 
 void Camera::UpdatePosition(glm::vec3 new_Pos)
 {
     m_Position += new_Pos;
+    //UpdateView(glm::vec3(0.0f,0.0f,0.0f));
+}
+
+void Camera::UpdateCameraOrientation(glm::vec3 new_Orientation)
+{
+    m_Orientation = new_Orientation;
+}
+
+glm::vec3 Camera::getCameraOrientation()
+{
+    return m_Orientation;
+}
+
+glm::vec3 Camera::getCameraUp()
+{
+    return m_Up;
 }
 
 /////////////////////
@@ -72,28 +88,39 @@ void KeyCallback(GLFWwindow* window, int key, int scanCode, int action, int mods
 
     float sensitivity = camera->m_KeySensitivity * camera->deltaTime * 30;
 
-    if (action == GLFW_PRESS || action == GLFW_REPEAT)
-    {
-        switch (key)
-        {
-            case GLFW_KEY_W:
-                camera->UpdatePosition(glm::vec3(0.0f, 0.0f, sensitivity));
-                break;
-            case GLFW_KEY_S:
-                camera->UpdatePosition(glm::vec3(0.0f, 0.0f, -sensitivity));
-                break;
-            case GLFW_KEY_A:
-                camera->UpdatePosition(glm::vec3(sensitivity, 0.0f, 0.0f));
-                break;
-            case GLFW_KEY_D:
-                camera->UpdatePosition(glm::vec3(-sensitivity, 0.0f, 0.0f));
-                break;
-            default:
-                break;
-        }
+    if(glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+        camera->UpdatePosition(sensitivity * camera->getCameraOrientation());
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+        camera->UpdatePosition(-sensitivity * camera->getCameraOrientation());
+    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+        camera->UpdatePosition(-glm::normalize(glm::cross(camera->getCameraOrientation(), camera->getCameraUp())) * sensitivity);
+    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+        camera->UpdatePosition(glm::normalize(glm::cross(camera->getCameraOrientation(), camera->getCameraUp())) * sensitivity);
+    camera->UpdateView();
 
-        camera->UpdateView(glm::vec3(0.0f, 0.0f, -1.0f));
-    }
+    // if (action == GLFW_PRESS || action == GLFW_REPEAT)
+    // {
+    //     switch (key)
+    //     {
+    //         case GLFW_KEY_W:
+    //             camera->UpdatePosition(sensitivity * camera->getCameraOrientation());
+    //             break;
+    //         case GLFW_KEY_S:
+    //             camera->UpdatePosition(-sensitivity * camera->getCameraOrientation());
+    //             break;
+    //         case GLFW_KEY_A:
+    //             camera->UpdatePosition(-glm::normalize(glm::cross(camera->getCameraOrientation(), camera->getCameraUp())) * sensitivity);
+    //             break;
+    //         case GLFW_KEY_D:
+    //             camera->UpdatePosition(glm::normalize(glm::cross(camera->getCameraOrientation(), camera->getCameraUp())) * sensitivity);
+    //             break;
+    //         default:
+    //             break;
+    //     }
+
+    //     //camera->UpdateView(glm::vec3(0.0f, 0.0f, -1.0f));
+    //     camera->UpdateView();
+    // }
 }
 
 void CursorPosCallback(GLFWwindow* window, double currMouseX, double currMouseY)
@@ -140,10 +167,12 @@ void CursorPosCallback(GLFWwindow* window, double currMouseX, double currMouseY)
     direction.x = cos(glm::radians(camera->yaw)) * cos(glm::radians(camera->pitch));
     direction.y = sin(glm::radians(camera->pitch));
     direction.z = sin(glm::radians(camera->yaw)) * cos(glm::radians(camera->pitch));
+    
     //camera->TranslateProjection(direction);
     //glm::mat4 view = glm::lookAt(camera->m_Position, camera->m_Position + glm::normalize(direction), camera->m_Up);
     //camera->m_view = view;
-    camera->UpdateView(direction);
+    camera->UpdateCameraOrientation(direction);
+    camera->UpdateView();
     //camera->RotateProjection(direction.y, glm::vec3(0.0f,1.0f,0.0f));
     //camera->RotateProjection(direction.z, glm::vec3(0.0f,0.0f,1.0f));
 

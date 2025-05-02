@@ -58,7 +58,7 @@ class Camera
         
         // Adjust the speed of the camera and it's sensitivity when looking around
         float m_KeySensitivity = 0.4f;
-        float m_MouseSensitivity = 0.05f;
+        float m_MouseSensitivity = 0.1f;
         float m_ScrollSensitivity = 1.0f;
         
         bool isFirstTime = true;
@@ -79,9 +79,17 @@ class Camera
         void RotateProjection(float angle, glm::vec3 rot);
         void RotateView(float angle, glm::vec3 rot);
 
-        void UpdateView(glm::vec3 new_view);
+        void UpdateView();
 
         void UpdatePosition(glm::vec3 new_Pos);
+
+        void UpdateCameraOrientation(glm::vec3 new_Orientation);
+
+        glm::vec3 getCameraOrientation();
+
+        glm::vec3 getCameraUp();
+
+        //void UpdateView();
 
         // Handle camera inputs
         void EnableInputs(GLFWwindow* window);
