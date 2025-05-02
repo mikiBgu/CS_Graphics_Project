@@ -60,6 +60,9 @@ class Camera
         float m_KeySensitivity = 0.4f;
         float m_MouseSensitivity = 0.05f;
         float m_ScrollSensitivity = 1.0f;
+        
+        bool isFirstTime = true;
+
     public:
         Camera(int width, int height)
             : m_Width(width), m_Height(height) {};
@@ -75,6 +78,10 @@ class Camera
 
         void RotateProjection(float angle, glm::vec3 rot);
         void RotateView(float angle, glm::vec3 rot);
+
+        void UpdateView(glm::vec3 new_view);
+
+        void UpdatePosition(glm::vec3 new_Pos);
 
         // Handle camera inputs
         void EnableInputs(GLFWwindow* window);
