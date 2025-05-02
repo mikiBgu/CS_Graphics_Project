@@ -18,7 +18,7 @@
 
 /* Window size */
 const unsigned int width = 800;
-const unsigned int height = 800;
+const unsigned int height = 600;
 const float FOVdegree = 45.0f;  // Field Of View Angle
 const float near = 0.1f;
 const float far = 100.0f;
@@ -108,6 +108,8 @@ int main(int argc, char *argv[])
 
         float rotationAngleMouse = 0.0f;
         double prevTime = glfwGetTime();
+
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
         
 
         while (!glfwWindowShouldClose(window))
