@@ -6,105 +6,114 @@
 
 Dem::Dem(const std::string &DemPath) {
     // Load heightmap using stb_image
+    stbi_set_flip_vertically_on_load(true); // Match tutorial convention
     unsigned char *data = stbi_load(DemPath.c_str(), &width, &height, &nrChannels, 0);
     if (!data) {
         std::cerr << "Failed to load height map: " << DemPath << std::endl;
         return;
     }
     
-    // Find the min and max height for normalization
-    unsigned char minHeight = 255;
-    unsigned char maxHeight = 0;
+    std::cout << "Loaded heightmap of size " << height << " x " << width << std::endl;
+    
+    // Clear previous data if any
+    vertices.clear();
+    indices.clear();
+    
+    // Following tutorial approach for vertex data
+    float yScale = 64.0f / 256.0f; 
+    float yShift = 16.0f;
+    int rez = 1; // Resolution factor, 1 means use every pixel
+    
+    // Step 1: Generate vertices - using tutorial approach
     for (int i = 0; i < height; i++) {
         for (int j = 0; j < width; j++) {
-            unsigned char* texel = data + (j + width * i) * nrChannels;
-            unsigned char y = texel[0];
-            if (y < minHeight) minHeight = y;
-            if (y > maxHeight) maxHeight = y;
+            unsigned char* pixelOffset = data + (j + width * i) * nrChannels;
+            unsigned char y = pixelOffset[0]; // Height value
+            
+            // Push vertex position (x, y, z)
+            vertices.push_back(-height / 2.0f + height * i / (float)height); // vx
+            vertices.push_back((int)y * yScale - yShift); // vy
+            vertices.push_back(-width / 2.0f + width * j / (float)width); // vz
+            
+            // Note: We're only storing position data here, not color
+            // This matches the tutorial which only uses position data
         }
     }
     
-    // Populate vertices with (x, y, z, r, g, b) for each heightmap texel
-    for (int i = 0; i < height; i++) {
-        for (int j = 0; j < width; j++) {
-            unsigned char* texel = data + (j + width * i) * nrChannels;
-            unsigned char y = texel[0];  // Use the grayscale value for height
-            
-            // Normalize height to [0,1] range
-            float normalizedHeight = (float)(y - minHeight) / (maxHeight - minHeight);
-            
-            // Vertex positions (x, y, z)
-            vertices.push_back(-width / 2.0f + j);         // x
-            vertices.push_back((int)y * yScale - yShift);  // y (height)
-            vertices.push_back(-height / 2.0f + i);        // z
-            
-            // Add color based on height (r, g, b)
-            // Lower elevations are blue, higher are green to white
-            if (normalizedHeight < 0.3f) {
-                // Deep blue to light blue
-                vertices.push_back(0.0f);                         // r
-                vertices.push_back(0.2f + normalizedHeight);      // g
-                vertices.push_back(0.5f + normalizedHeight * 0.5f); // b
-            } else if (normalizedHeight < 0.6f) {
-                // Blue-green to green
-                vertices.push_back(normalizedHeight - 0.3f);      // r
-                vertices.push_back(0.3f + normalizedHeight * 0.5f); // g
-                vertices.push_back(0.7f - normalizedHeight * 0.5f); // b
-            } else {
-                // Green to white (snow)
-                vertices.push_back(0.3f + normalizedHeight * 0.7f); // r
-                vertices.push_back(0.6f + normalizedHeight * 0.4f); // g
-                vertices.push_back(0.2f + normalizedHeight * 0.8f); // b
+    std::cout << "Loaded " << vertices.size() / 3 << " vertices" << std::endl;
+    
+    // Step 2: Generate indices for triangle strips - directly from tutorial
+    for (unsigned i = 0; i < height - 1; i += rez) {
+        for (unsigned j = 0; j < width; j += rez) {
+            for (unsigned k = 0; k < 2; k++) {
+                indices.push_back(j + width * (i + k * rez));
             }
         }
     }
     
+    std::cout << "Loaded " << indices.size() << " indices" << std::endl;
+    
+    // Calculate terrain statistics for rendering
+    numStrips = (height - 1) / rez;
+    numTrisPerStrip = (width / rez) * 2 - 2;
+    
+    std::cout << "Created lattice of " << numStrips << " strips with " 
+              << numTrisPerStrip << " triangles each" << std::endl;
+    std::cout << "Created " << numStrips * numTrisPerStrip << " triangles total" << std::endl;
+    
+    // Free the image data
     stbi_image_free(data);
     
-    // Generate indices for drawing the terrain as triangles (each quad is split into two triangles)
-    for (int i = 0; i < height - 1; i++) {
-        for (int j = 0; j < width - 1; j++) {
-            indices.push_back(j + width * i);             // top-left
-            indices.push_back(j + width * (i + 1));       // bottom-left
-            indices.push_back(j + 1 + width * i);         // top-right
-            
-            indices.push_back(j + 1 + width * i);         // top-right
-            indices.push_back(j + width * (i + 1));       // bottom-left
-            indices.push_back(j + 1 + width * (i + 1));   // bottom-right
-        }
-    }
-    
-    // Create VBO, EBO, and VAO
+    // Create OpenGL objects
     vbo = new VertexBuffer(&vertices[0], vertices.size() * sizeof(float));
     ebo = new IndexBuffer(&indices[0], indices.size());
     
+    // Set up vertex attributes
     vao.Bind();
     vbo->Bind();
     ebo->Bind();
     
-    // Set vertex attribute layout for (x, y, z) positions and (r, g, b) colors
     VertexBufferLayout layout;
-    layout.Push<float>(3);  // Position (x, y, z)
-    layout.Push<float>(3);  // Color (r, g, b)
-    
+    layout.Push<float>(3); // Position (x, y, z) only
     vao.AddBuffer(*vbo, layout);
     
-    // Unbind buffers and VAO
+    // Unbind everything
     vao.Unbind();
     vbo->Unbind();
     ebo->Unbind();
 }
 
+Dem::~Dem() {
+    delete vbo;
+    delete ebo;
+}
+
 void Dem::Draw(Shader &shader) const {
-    // Bind shader and VAO
     shader.Bind();
     vao.Bind();
     ebo->Bind();
     
-    // Draw elements using triangles
-    glDrawElements(GL_TRIANGLE_STRIP, indices.size(), GL_UNSIGNED_INT, 0);
+    // Toggle wireframe mode if requested
+    if (wireframeMode) {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    } else {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    }
     
-    // Unbind VAO and shader
+    // Draw using triangle strips as in tutorial
+    for (unsigned strip = 0; strip < numStrips; strip++) {
+        glDrawElements(GL_TRIANGLE_STRIP,          // primitive type
+                      numTrisPerStrip + 2,        // number of indices (tris + 2)
+                      GL_UNSIGNED_INT,            // index data type
+                      (void*)(sizeof(unsigned) * (numTrisPerStrip + 2) * strip)); // offset
+    }
+    
+    // Reset polygon mode to default
+    if (wireframeMode) {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    }
+    
+    // Unbind everything
     vao.Unbind();
     shader.Unbind();
 }
