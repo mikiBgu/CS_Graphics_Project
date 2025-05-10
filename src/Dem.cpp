@@ -102,7 +102,7 @@ void Dem::Draw(Shader &shader) const {
     ebo->Bind();
     
     // Draw elements using triangles
-    glDrawElements(GL_TRIANGLES, indices.size(), GL_UNSIGNED_INT, 0);
+    glDrawElements(GL_TRIANGLE_STRIP, indices.size(), GL_UNSIGNED_INT, 0);
     
     // Unbind VAO and shader
     vao.Unbind();
