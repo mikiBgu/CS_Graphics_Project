@@ -64,7 +64,7 @@ public:
            float initialYaw = -90.0f, 
            float initialPitch = 0.0f) 
         : m_Position(position), m_Up(up), yaw(initialYaw), pitch(initialPitch),
-          m_KeySensitivity(2.5f * 1000.0f), m_MouseSensitivity(0.1f), m_ScrollSensitivity(2.0f), Zoom(45.0f),
+          m_KeySensitivity(2.5f * 100.0f), m_MouseSensitivity(0.1f), m_ScrollSensitivity(2.0f), Zoom(45.0f),
           m_Width(800), m_Height(600)
     {
         // Initialize orientation vector
@@ -86,7 +86,7 @@ public:
            float initialYaw = -90.0f, float initialPitch = 0.0f)
         : m_Position(glm::vec3(posX, posY, posZ)), m_Up(glm::vec3(upX, upY, upZ)),
           yaw(initialYaw), pitch(initialPitch),
-          m_KeySensitivity(2.5f * 1000.0f), m_MouseSensitivity(0.1f), m_ScrollSensitivity(2.0f), Zoom(45.0f),
+          m_KeySensitivity(2.5f * 100.0f), m_MouseSensitivity(0.1f), m_ScrollSensitivity(2.0f), Zoom(45.0f),
           m_Width(width), m_Height(height)
     {
         // Initialize orientation vector

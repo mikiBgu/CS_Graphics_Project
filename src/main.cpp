@@ -22,10 +22,18 @@ const unsigned int SCR_HEIGHT = 600;
 int useWireframe = 0;
 int displayGrayscale = 0;
 
+bool globalCamera = false;
+bool canChangeCamera = true;
+
 // Camera setup - match tutorial camera settings
-Camera camera(glm::vec3(67.0f, 627.5f, 169.9f),
+Camera camera_view(glm::vec3(67.0f, 627.5f, 169.9f),
               glm::vec3(0.0f, 1.0f, 0.0f),
               -128.1f, -42.4f);
+Camera camera_global(glm::vec3(67.0f, 627.5f, 169.9f),
+              glm::vec3(0.0f, 1.0f, 0.0f),
+              -128.1f, -42.4f);
+camera_global.
+// Camera camera = camera_view;
 float lastX = SCR_WIDTH / 2.0f;
 float lastY = SCR_HEIGHT / 2.0f;
 bool firstMouse = true;
@@ -128,10 +136,12 @@ int main()
 
         // Prepare shader
         shader.Bind();
+
+        Camera currentCamera = globalCamera ? camera_global : camera_view;
         
         // Set up view/projection transformations
-        glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100000.0f);
-        glm::mat4 view = camera.GetViewMatrix();
+        glm::mat4 projection = glm::perspective(glm::radians(currentCamera.Zoom), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100000.0f);
+        glm::mat4 view = currentCamera.GetViewMatrix();
         // shader.SetUniformMat4f("projection", projection);
         // shader.SetUniformMat4f("view", view);
         
@@ -160,18 +170,27 @@ void processInput(GLFWwindow *window)
 {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
-
+    if (glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS && canChangeCamera)
+    {
+        globalCamera = !globalCamera;
+        canChangeCamera = false;
+    }
+    if (glfwGetKey(window, GLFW_KEY_K) == GLFW_RELEASE)
+    {
+        canChangeCamera = true;
+    }
     // Camera movement controls
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-        camera.ProcessKeyboard(FORWARD, deltaTime);
+        camera_view.ProcessKeyboard(FORWARD, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-        camera.ProcessKeyboard(BACKWARD, deltaTime);
+        camera_view.ProcessKeyboard(BACKWARD, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-        camera.ProcessKeyboard(LEFT, deltaTime);
+        camera_view.ProcessKeyboard(LEFT, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-        camera.ProcessKeyboard(RIGHT, deltaTime);
+        camera_view.ProcessKeyboard(RIGHT, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_P) == GLFW_PRESS)
         SaveScreenshot("src/res/screenShots/", SCR_WIDTH, SCR_HEIGHT);
+    
 }
 
 // Framebuffer size callback - matching tutorial approach
@@ -215,13 +234,13 @@ void mouse_callback(GLFWwindow* window, double xpos, double ypos)
     lastX = xpos;
     lastY = ypos;
 
-    camera.ProcessMouseMovement(xoffset, yoffset);
+    camera_view.ProcessMouseMovement(xoffset, yoffset);
 }
 
 // Scroll callback - matching tutorial approach
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
 {
-    camera.ProcessMouseScroll(yoffset);
+    camera_view.ProcessMouseScroll(yoffset);
 }
 
 void SaveScreenshot(const std::string& filename, int width, int height)
