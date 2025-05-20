@@ -32,7 +32,7 @@ Camera camera_view(glm::vec3(67.0f, 627.5f, 169.9f),
 Camera camera_global(glm::vec3(67.0f, 627.5f, 169.9f),
               glm::vec3(0.0f, 1.0f, 0.0f),
               -128.1f, -42.4f);
-camera_global.
+//camera_global.
 // Camera camera = camera_view;
 float lastX = SCR_WIDTH / 2.0f;
 float lastY = SCR_HEIGHT / 2.0f;

@@ -43,9 +43,9 @@ Dem::Dem(const std::string &DemPath) {
     std::cout << "Loaded " << vertices.size() / 3 << " vertices" << std::endl;
     
     // Step 2: Generate indices for triangle strips - directly from tutorial
-    for (unsigned i = 0; i < height - 1; i += rez) {
-        for (unsigned j = 0; j < width; j += rez) {
-            for (unsigned k = 0; k < 2; k++) {
+    for (int i = 0; i < height - 1; i += rez) {
+        for (int j = 0; j < width; j += rez) {
+            for (int k = 0; k < 2; k++) {
                 indices.push_back(j + width * (i + k * rez));
             }
         }
