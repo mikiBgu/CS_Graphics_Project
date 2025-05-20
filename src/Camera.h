@@ -1,99 +1,145 @@
 #pragma once
 
-#define GLM_ENABLE_EXPERIMENTAL
-
 #include <glad/glad.h>
-#include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
-#include <glm/gtx/rotate_vector.hpp>
-#include <glm/gtx/vector_angle.hpp>
+#include <vector>
+#include <GLFW/glfw3.h>
 
-#include <Debugger.h>
-#include <Shader.h>
+// Camera movement directions
+enum Camera_Movement {
+    FORWARD,
+    BACKWARD,
+    LEFT,
+    RIGHT
+};
 
 class Camera
 {
-    private:
-        // View and Projection
-        glm::mat4 m_View = glm::mat4(1.0f);
-        glm::mat4 m_Projection = glm::mat4(1.0f);
-
-        // View matrix paramters
-        glm::vec3 m_Position = glm::vec3(0.0f, 0.0f, 0.0f);
-        glm::vec3 m_Orientation = glm::vec3(0.0f, 0.0f, -1.0f);
-        glm::vec3 m_Up = glm::vec3(0.0f, 1.0f, 0.0f);
-
-        // Projection matrix parameters
-        float m_Near = 0.1f; 
-        float m_Far = 100.0f;
-        int m_Width;
-        int m_Height;
-
-        // Perspective Projection parameters
-        float m_FOVdegree = 45.0f;
-        float m_Aspect = 1.0f;
-
-        // Orthographic Projection parameters
-        float m_Left = -1.0f * 2.0f;
-        float m_Right = 1.0f * 2.0f;
-        float m_Bottom = -1.0f * 2.0f; 
-        float m_Top = 1.0f * 2.0f;
-
+public:
+    // Camera Attributes
+    glm::vec3 m_Position;
+    glm::vec3 m_Orientation;
+    glm::vec3 m_Up;
+    
+    // Euler Angles
+    float yaw;
+    float pitch;
+    
+    // Camera options
+    float m_KeySensitivity;
+    float m_MouseSensitivity;
+    float m_ScrollSensitivity;
+    float Zoom;
+    
+    // Screen dimensions
+    int m_Width;
+    int m_Height;
+    
+    // Projection parameters
+    float m_FOVdegree;
+    float m_Aspect;
+    float m_Near;
+    float m_Far;
+    float m_Left, m_Right, m_Bottom, m_Top;
+    
+    // Time handling
+    // float deltaTime;
+    // float lastFrame;
+    
+    // Mouse position
+    float m_OldMouseX;
+    float m_OldMouseY;
+    float m_NewMouseX;
+    float m_NewMouseY;
+    //bool isFirstTime;
+    
+    // Matrices
+    glm::mat4 m_Projection;
+    glm::mat4 m_View;
+    
+    // Constructor with vectors
+    Camera(glm::vec3 position = glm::vec3(0.0f, 0.0f, 0.0f), 
+           glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f),
+           float initialYaw = -90.0f, 
+           float initialPitch = 0.0f) 
+        : m_Position(position), m_Up(up), yaw(initialYaw), pitch(initialPitch),
+          m_KeySensitivity(2.5f * 100.0f), m_MouseSensitivity(0.1f), m_ScrollSensitivity(2.0f), Zoom(45.0f),
+          m_Width(800), m_Height(600)
+    {
+        // Initialize orientation vector
+        glm::vec3 front;
+        front.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
+        front.y = sin(glm::radians(pitch));
+        front.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
+        m_Orientation = glm::normalize(front);
         
-        public:
-        // Prevent the camera from jumping around when first clicking left click
-        double m_OldMouseX = 0.0;
-        double m_OldMouseY = 0.0;
-        //double m_OldMouseZ = 0.0;
-        double m_NewMouseX = 0.0;
-        double m_NewMouseY = 0.0;
-        //double m_NewMouseZ = 0.0;
-        float deltaTime = 0.0f;	// Time between current frame and last frame
-        float lastFrame = 0.0f; // Time of last frame
-
-        float yaw = -90.0f;
-        float pitch = 0.0f;
+        // Initialize view and projection matrices
+        m_View = glm::lookAt(m_Position, m_Position + m_Orientation, m_Up);
+        m_Projection = glm::perspective(glm::radians(Zoom), (float)m_Width / (float)m_Height, 0.1f, 100.0f);
+    }
+    
+    // Constructor with scalar values
+    Camera(int width, int height, 
+           float posX = 0.0f, float posY = 0.0f, float posZ = 0.0f,
+           float upX = 0.0f, float upY = 1.0f, float upZ = 0.0f,
+           float initialYaw = -90.0f, float initialPitch = 0.0f)
+        : m_Position(glm::vec3(posX, posY, posZ)), m_Up(glm::vec3(upX, upY, upZ)),
+          yaw(initialYaw), pitch(initialPitch),
+          m_KeySensitivity(2.5f * 100.0f), m_MouseSensitivity(0.1f), m_ScrollSensitivity(2.0f), Zoom(45.0f),
+          m_Width(width), m_Height(height)
+    {
+        // Initialize orientation vector
+        glm::vec3 front;
+        front.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
+        front.y = sin(glm::radians(pitch));
+        front.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
+        m_Orientation = glm::normalize(front);
         
-        // Adjust the speed of the camera and it's sensitivity when looking around
-        float m_KeySensitivity = 0.4f;
-        float m_MouseSensitivity = 0.1f;
-        float m_ScrollSensitivity = 1.0f;
-        
-        bool isFirstTime = true;
-
-    public:
-        Camera(int width, int height)
-            : m_Width(width), m_Height(height) {};
-
-        // Update Projection matrix for Perspective mode
-        void SetPerspective(float FOVdegree, float near, float far);
-
-        // Update Projection matrix for Orthographic mode
-        void SetOrthographic(float near, float far);
-
-        void TranslateProjection(glm::vec3 trans);
-        void TranslateView(glm::vec3 trans);
-
-        void RotateProjection(float angle, glm::vec3 rot);
-        void RotateView(float angle, glm::vec3 rot);
-
-        void UpdateView();
-
-        void UpdatePosition(glm::vec3 new_Pos);
-
-        void UpdateCameraOrientation(glm::vec3 new_Orientation);
-
-        glm::vec3 getCameraOrientation();
-
-        glm::vec3 getCameraUp();
-
-        //void UpdateView();
-
-        // Handle camera inputs
-        void EnableInputs(GLFWwindow* window);
-
-        inline glm::mat4 GetViewMatrix() const { return m_View; }
-        inline glm::mat4 GetProjectionMatrix() const { return m_Projection; }
+        // Initialize view and projection matrices
+        m_View = glm::lookAt(m_Position, m_Position + m_Orientation, m_Up);
+        m_Projection = glm::perspective(glm::radians(Zoom), (float)m_Width / (float)m_Height, 0.1f, 100.0f);
+    }
+    
+    // Returns the view matrix calculated using Euler Angles and the LookAt Matrix
+    glm::mat4 GetViewMatrix() const;
+    
+    // Returns the projection matrix
+    glm::mat4 GetProjectionMatrix() const;
+    
+    // Processes input received from any keyboard-like input system
+    void ProcessKeyboard(Camera_Movement direction, float deltaTime);
+    
+    // Processes input received from a mouse input system
+    void ProcessMouseMovement(float xoffset, float yoffset, GLboolean constrainPitch = true);
+    
+    // Processes input received from a mouse scroll-wheel event
+    void ProcessMouseScroll(float yoffset);
+    
+    // Setup functions
+    void SetPerspective(float FOVdegree, float near, float far);
+    void SetOrthographic(float near, float far);
+    
+    // Transformation functions
+    void TranslateProjection(glm::vec3 trans);
+    void TranslateView(glm::vec3 trans);
+    void RotateProjection(float angle, glm::vec3 rot);
+    void RotateView(float angle, glm::vec3 rot);
+    
+    // Update functions
+    void UpdateView();
+    void UpdatePosition(glm::vec3 new_Pos);
+    void UpdateCameraOrientation(glm::vec3 new_Orientation);
+    
+    // Getter functions
+    glm::vec3 getCameraOrientation();
+    glm::vec3 getCameraUp();
+    
+    // Input handling
+    void EnableInputs(GLFWwindow* window);
+    void ProcessKeyboardInput(GLFWwindow* window);
+    
+private:
+    // Utility function to update orientation
+    void updateCameraVectors();
 };

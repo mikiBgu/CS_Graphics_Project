@@ -1,174 +1,10 @@
-// #include <glad/glad.h>
-// #include <GLFW/glfw3.h>
-// #include <glm/glm.hpp>
-// #include <glm/gtc/matrix_transform.hpp>
-
-// #include <Debugger.h>
-// #include <RubikCube.h>
-// #include <Shader.h>
-// #include <Texture.h>
-// #include <Camera.h>
-// #include <Dem.h>
-
-// #include <iostream>
-// #include <chrono>
-// #include <iostream>
-// #include <thread>
-
-// #define CUBE_SIZE 3
-
-// /* Window size */
-// const unsigned int width = 800;
-// const unsigned int height = 600;
-// const float FOVdegree = 45.0f;  // Field Of View Angle
-// const float near = 0.1f;
-// const float far = 100.0f;
-
-// int main(int argc, char *argv[])
-// {
-//     GLFWwindow *window;
-
-//     /* Initialize GLFW */
-//     if (!glfwInit())
-//     {
-//         return -1;
-//     }
-
-//     /* Set OpenGL to Version 3.3 */
-//     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-//     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-//     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-//     /* Create a windowed mode window and its OpenGL context */
-//     window = glfwCreateWindow(width, height, "Dem", NULL, NULL);
-//     if (!window)
-//     {
-//         glfwTerminate();
-//         return -1;
-//     }
-
-//     /* Make the window's context current */
-//     glfwMakeContextCurrent(window);
-
-//     /* Load GLAD */
-//     gladLoadGL();
-
-//     /* Set frame rate */
-//     glfwSwapInterval(1);
-
-//     /* Print OpenGL version */
-//     std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
-
-//     /* Scope for automatic cleanup */
-//     {
-//         /* Enable transparency blending */
-//         GLCall(glEnable(GL_BLEND));
-//         GLCall(glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA));
-
-//         /* Enable depth buffer */
-//         GLCall(glEnable(GL_DEPTH_TEST));
-
-//         /* Load shader */
-//         Shader shader("res/shaders/basic.shader");
-//         shader.Bind();
-
-//         /* Load texture */
-//         // Texture texture("res/textures/plane.png");
-//         // texture.Bind(0);
-
-//         // /* Create camera and set perspective */
-//                 /* Create camera */
-//         Camera camera(width, height);
-//         camera.SetPerspective(FOVdegree, near, far);
-//         // camera.SetOrthographic(near, far);
-//         camera.TranslateProjection(glm::vec3(0.0f, 0.0f, -10.0f));
-//         glm::mat4 proj = camera.GetProjectionMatrix();
-//         glm::mat4 view = camera.GetViewMatrix();
-//         camera.EnableInputs(window);
-
-//         /* Create Rubik's Cube */
-//         //RubikCube rubikCube(CUBE_SIZE, "res/textures/plane.png");
-
-//         Dem dem("res/dems/iceland_heightmap.png");
-
-//         // glm::mat4 rotationMatrix = glm::mat4(1.0f); // Persistent rotation matrix
-
-//         float rotationAngleMouse = 0.0f;
-//         double prevTime = glfwGetTime();
-
-//         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-        
-
-//         while (!glfwWindowShouldClose(window))
-//         {
-//             /* Simple timer */
-//             double crntTime = glfwGetTime();
-//             if (crntTime - prevTime >= 1 / 60)
-//             {
-//                 rotationAngleMouse += 1.0f;
-//                 prevTime = crntTime;
-//             }
-//             // /* Handle camera movement */
-
-//             /* Set background color */
-//             GLCall(glClearColor(0.1f, 0.1f, 0.1f, 1.0f));
-//             GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
-            
-//             camera.TranslateProjection(glm::vec3(0.0f, 300.0f, 300.0f));
-
-//             proj = camera.GetProjectionMatrix();
-//             view = camera.GetViewMatrix();
-
-//             float currentFrame = glfwGetTime();
-//             camera.deltaTime = currentFrame - camera.lastFrame;
-//             camera.lastFrame = currentFrame;
-
-//             // /* Update transformations */
-//             // glm::mat4 model = rotationMatrix;
-//             //glm::mat4 mvp = proj * view;
-
-//             // glm::mat4 model = glm::mat4(1.0f);
-//             // model = glm::rotate(model, glm::radians(-90.0f), glm::vec3(1.0, 0.0, 0.0)); // lay it flat
-
-//             glm::mat4 mvp = proj * view;
-//             //shader.SetUniformMat4f("u_MVP", mvp);
-//             //shader.SetUniformMat4f("u_MVP", mvp);
-
-//             /* Update shader */
-//             shader.Bind();
-//             shader.SetUniformMat4f("u_MVP", mvp);
-//             shader.Unbind();
-
-            
-//             //shader.SetUniform1i("u_Texture", 0);
-
-
-//             // /* Render the Rubik's Cube */
-//             // rubikCube.UpdateRotation();
-//             // rubikCube.Draw(shader);
-
-//             dem.Draw(shader);
-
-//             /* Swap buffers */
-//             glfwSwapBuffers(window);
-
-//             /* Poll events */
-//             glfwPollEvents();
-//         }
-//     }
-
-//     glfwTerminate();
-//     return 0;
-// }
-
-
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <stb/stb_image_write.h>
 
 #include <Debugger.h>
-#include <RubikCube.h>
 #include <Shader.h>
 #include <Texture.h>
 #include <Camera.h>
@@ -178,159 +14,260 @@
 #include <chrono>
 #include <thread>
 
-#define CUBE_SIZE 3
-
 /* Window size */
-const unsigned int width = 800;
-const unsigned int height = 600;
-const float FOVdegree = 45.0f;  // Field Of View Angle
-const float near = 0.1f;
-const float far = 1000.0f;  // Increased to see more distant terrain
+const unsigned int SCR_WIDTH = 800;
+const unsigned int SCR_HEIGHT = 600;
 
-// Global flags for debugging
-bool wireframeMode = false;
-bool autoRotate = false;
+// Global variables
+int useWireframe = 0;
+int displayGrayscale = 0;
 
-// Function to handle keyboard input for debugging
-void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
+bool globalCamera = false;
+bool canChangeCamera = true;
+
+// Camera setup - match tutorial camera settings
+Camera camera_view(glm::vec3(67.0f, 627.5f, 169.9f),
+              glm::vec3(0.0f, 1.0f, 0.0f),
+              -128.1f, -42.4f);
+Camera camera_global(glm::vec3(67.0f, 627.5f, 169.9f),
+              glm::vec3(0.0f, 1.0f, 0.0f),
+              -128.1f, -42.4f);
+//camera_global.
+// Camera camera = camera_view;
+float lastX = SCR_WIDTH / 2.0f;
+float lastY = SCR_HEIGHT / 2.0f;
+bool firstMouse = true;
+
+// Timing
+float deltaTime = 0.0f;
+float lastFrame = 0.0f;
+
+unsigned int screenshotNumber = 0;
+
+// Callback functions - matching tutorial approach
+void framebuffer_size_callback(GLFWwindow* window, int width, int height);
+void key_callback(GLFWwindow* window, int key, int scancode, int action, int modifiers);
+void mouse_callback(GLFWwindow* window, double xpos, double ypos);
+void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
+void processInput(GLFWwindow *window);
+
+void SaveScreenshot(const std::string& filename, int width, int height);
+
+int main()
 {
-    if (key == GLFW_KEY_F1 && action == GLFW_PRESS)
-        wireframeMode = !wireframeMode;  // Toggle wireframe mode
-        
-    if (key == GLFW_KEY_F2 && action == GLFW_PRESS)
-        autoRotate = !autoRotate;  // Toggle auto-rotation
-}
-
-int main(int argc, char *argv[])
-{
-    GLFWwindow *window;
-
-    /* Initialize GLFW */
+    // Initialize GLFW
     if (!glfwInit())
     {
+        std::cerr << "Failed to initialize GLFW" << std::endl;
         return -1;
     }
 
-    /* Set OpenGL to Version 3.3 */
+    // Set OpenGL version and profile
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    /* Create a windowed mode window and its OpenGL context */
-    window = glfwCreateWindow(width, height, "DEM Viewer", NULL, NULL);
+#ifdef __APPLE__
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+#endif
+
+    // Create GLFW window
+    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "DEM Terrain Renderer", NULL, NULL);
     if (!window)
     {
+        std::cerr << "Failed to create GLFW window" << std::endl;
         glfwTerminate();
         return -1;
     }
-
-    /* Make the window's context current */
     glfwMakeContextCurrent(window);
-
-    /* Load GLAD */
-    gladLoadGL();
-
-    /* Set frame rate */
-    glfwSwapInterval(1);
-
-    /* Set key callback */
+    
+    // Set callbacks - matching tutorial approach
+    glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
     glfwSetKeyCallback(window, key_callback);
+    glfwSetCursorPosCallback(window, mouse_callback);
+    glfwSetScrollCallback(window, scroll_callback);
 
-    /* Print OpenGL version */
-    std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
-    std::cout << "Controls:" << std::endl;
-    std::cout << "  F1: Toggle wireframe mode" << std::endl;
-    std::cout << "  F2: Toggle auto-rotation" << std::endl;
-    std::cout << "  WASD: Move camera" << std::endl;
-    std::cout << "  Mouse: Look around" << std::endl;
+    // Capture mouse for camera control
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
-    /* Scope for automatic cleanup */
+    // Setup primitives
+    //glPatchParameteri(GL_PATCH_VERTICES, 4);
+
+    // Load GLAD
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
     {
-        /* Enable transparency blending */
-        GLCall(glEnable(GL_BLEND));
-        GLCall(glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA));
+        std::cerr << "Failed to initialize GLAD" << std::endl;
+        return -1;
+    }
 
-        /* Enable depth buffer */
-        GLCall(glEnable(GL_DEPTH_TEST));
+    // Configure OpenGL
+    glEnable(GL_DEPTH_TEST);
 
-        /* Load shader */
-        Shader shader("res/shaders/basic.shader");
+    
+    
+    // Print controls
+    std::cout << "Controls:" << std::endl;
+    std::cout << "  W/A/S/D: Move camera" << std::endl;
+    std::cout << "  Mouse: Look around" << std::endl;
+    std::cout << "  Space: Toggle wireframe mode" << std::endl;
+    std::cout << "  G: Toggle grayscale mode" << std::endl;
+    std::cout << "  ESC: Exit" << std::endl;
+
+    // Load shader - adjust to match your shader setup
+    Shader shader("res/shaders/basic.shader");
+    
+    // Load DEM heightmap
+    Dem terrain("res/dems/iceland_heightmap.png");
+
+    // Main rendering loop
+    while (!glfwWindowShouldClose(window))
+    {
+        // Calculate delta time
+        float currentFrame = glfwGetTime();
+        deltaTime = currentFrame - lastFrame;
+        lastFrame = currentFrame;
+
+        // Process input
+        processInput(window);
+
+        // Clear buffers
+        glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        // Prepare shader
         shader.Bind();
 
-        /* Create camera */
-        Camera camera(width, height);
-        camera.SetPerspective(FOVdegree, near, far);
+        Camera currentCamera = globalCamera ? camera_global : camera_view;
         
-        // Position the camera to view the terrain from a good angle
-        // These values may need adjustment based on your DEM size
-        camera.TranslateProjection(glm::vec3(0.0f, 100.0f, 300.0f));
-        glm::mat4 proj = camera.GetProjectionMatrix();
-        glm::mat4 view = camera.GetViewMatrix();
-        camera.EnableInputs(window);
-
-        /* Create DEM */
-        Dem dem("res/dems/iceland_heightmap.png");
+        // Set up view/projection transformations
+        glm::mat4 projection = glm::perspective(glm::radians(currentCamera.Zoom), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100000.0f);
+        glm::mat4 view = currentCamera.GetViewMatrix();
+        // shader.SetUniformMat4f("projection", projection);
+        // shader.SetUniformMat4f("view", view);
         
-        // Print terrain dimensions for debugging
-        std::cout << "Terrain dimensions: " << dem.GetWidth() << " x " << dem.GetHeight() << std::endl;
+        // Set model matrix
+        //glm::mat4 model = glm::mat4(1.0f);
+        shader.SetUniformMat4f("u_MVP", projection * view);
+        
+        // Update wireframe status from global variable
+        terrain.SetWireframeMode(useWireframe != 0);
+        
+        // Draw terrain
+        terrain.Draw(shader);
 
-        float rotationAngle = 0.0f;
-        double prevTime = glfwGetTime();
+        // Swap buffers and poll events
+        glfwSwapBuffers(window);
+        glfwPollEvents();
+    }
 
-        // Use normal cursor mode for debugging (comment this out to go back to disabled)
-        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    // Terminate GLFW
+    glfwTerminate();
+    return 0;
+}
 
-        while (!glfwWindowShouldClose(window))
+// Process input function - matching tutorial approach
+void processInput(GLFWwindow *window)
+{
+    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+        glfwSetWindowShouldClose(window, true);
+    if (glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS && canChangeCamera)
+    {
+        globalCamera = !globalCamera;
+        canChangeCamera = false;
+    }
+    if (glfwGetKey(window, GLFW_KEY_K) == GLFW_RELEASE)
+    {
+        canChangeCamera = true;
+    }
+    // Camera movement controls
+    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+        camera_view.ProcessKeyboard(FORWARD, deltaTime);
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+        camera_view.ProcessKeyboard(BACKWARD, deltaTime);
+    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+        camera_view.ProcessKeyboard(LEFT, deltaTime);
+    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+        camera_view.ProcessKeyboard(RIGHT, deltaTime);
+    if (glfwGetKey(window, GLFW_KEY_P) == GLFW_PRESS)
+        SaveScreenshot("src/res/screenShots/", SCR_WIDTH, SCR_HEIGHT);
+    
+}
+
+// Framebuffer size callback - matching tutorial approach
+void framebuffer_size_callback(GLFWwindow* window, int width, int height)
+{
+    glViewport(0, 0, width, height);
+}
+
+// Key callback - matching tutorial approach
+void key_callback(GLFWwindow* window, int key, int scancode, int action, int modifiers)
+{
+    if (action == GLFW_PRESS)
+    {
+        switch (key)
         {
-            /* Simple timer */
-            double crntTime = glfwGetTime();
-            if (crntTime - prevTime >= 1 / 60)
-            {
-                rotationAngle += 0.5f;  // Slower rotation
-                prevTime = crntTime;
-            }
+            case GLFW_KEY_SPACE:
+                useWireframe = 1 - useWireframe;
+                break;
+            case GLFW_KEY_G:
+                displayGrayscale = 1 - displayGrayscale;
+                break;
+            default:
+                break;
+        }
+    }
+}
 
-            /* Handle camera movement */
-            float currentFrame = glfwGetTime();
-            camera.deltaTime = currentFrame - camera.lastFrame;
-            camera.lastFrame = currentFrame;
+// Mouse callback - matching tutorial approach
+void mouse_callback(GLFWwindow* window, double xpos, double ypos)
+{
+    if (firstMouse)
+    {
+        lastX = xpos;
+        lastY = ypos;
+        firstMouse = false;
+    }
 
-            /* Set background color */
-            GLCall(glClearColor(0.1f, 0.1f, 0.1f, 1.0f));
-            GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
-            
-            /* Update view matrix based on camera inputs */
-            view = camera.GetViewMatrix();
-            proj = camera.GetProjectionMatrix();
+    float xoffset = xpos - lastX;
+    float yoffset = lastY - ypos; // Reversed since y-coordinates go from bottom to top
 
-            /* Create model matrix for potential rotation */
-            glm::mat4 model = glm::mat4(1.0f);
-            
-            if (autoRotate) {
-                model = glm::rotate(model, glm::radians(rotationAngle), glm::vec3(0.0f, 1.0f, 0.0f));
-            }
-            
-            /* Create MVP matrix */
-            glm::mat4 mvp = proj * view * model;
+    lastX = xpos;
+    lastY = ypos;
 
-            /* Update shader */
-            shader.Bind();
-            shader.SetUniformMat4f("u_MVP", mvp);
+    camera_view.ProcessMouseMovement(xoffset, yoffset);
+}
 
-            /* Set wireframe mode if toggled */
-            dem.SetWireframeMode(wireframeMode);
-            
-            /* Draw the DEM */
-            dem.Draw(shader);
+// Scroll callback - matching tutorial approach
+void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
+{
+    camera_view.ProcessMouseScroll(yoffset);
+}
 
-            /* Swap buffers */
-            glfwSwapBuffers(window);
+void SaveScreenshot(const std::string& filename, int width, int height)
+{
+    // Allocate buffer to hold RGBA pixels
+    unsigned char* pixels = new unsigned char[width * height * 3];
 
-            /* Poll events */
-            glfwPollEvents();
+    // Read pixels from the framebuffer
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadBuffer(GL_FRONT); // or GL_BACK if you're double-buffering
+    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels);
+
+    // Flip image vertically (OpenGL's origin is bottom-left, images use top-left)
+    for (int j = 0; j < height / 2; ++j)
+    {
+        for (int i = 0; i < width * 3; ++i)
+        {
+            std::swap(pixels[j * width * 3 + i], pixels[(height - 1 - j) * width * 3 + i]);
         }
     }
 
-    glfwTerminate();
-    return 0;
+    // Write image as PNG
+    if (!stbi_write_png(filename.c_str(), width, height, 3, pixels, width * 3))
+    {
+        std::cout << "Saving screenshot to: " << filename << "\n";
+        std::cout << "failed to save screenshot\n";
+    }
+
+    delete[] pixels;
 }
