@@ -129,12 +129,10 @@ int main(){
         // GLOBAL CAMERA CUBE PASS (LEFT VIEW)
         shader.Bind();
         shader.SetUniform1i("mode",1);
-        shader.SetUniform4f("u_Color", glm::vec4(0,0,1,1));
+        shader.SetUniform4f("u_Color", glm::vec4(0,0,0,1));
         // place cube slightly behind the camera for visibility
-        glm::vec3 gOffset = -camera_global.m_Orientation * 2.0f;
-        glm::mat4 modelG = glm::translate(glm::mat4(1.0f), camera_global.m_Position + gOffset)
-                        * // Adjust this scale value to change marker size:
-glm::scale(glm::mat4(1.0f), glm::vec3(20.0f));
+        glm::vec3 gOffset = -camera_global.m_Orientation * 10.0f;
+        glm::mat4 modelG = glm::translate(glm::mat4(1.0f), camera_global.m_Position + gOffset) * glm::scale(glm::mat4(1.0f), glm::vec3(1.0f));
         shader.SetUniformMat4f("u_MVP", projL * viewL * modelG);
         glBindVertexArray(vao);
         glDrawArrays(GL_TRIANGLES,0,36);
@@ -143,7 +141,7 @@ glm::scale(glm::mat4(1.0f), glm::vec3(20.0f));
         shader.Bind();
         shader.SetUniform1i("mode",1);
         shader.SetUniform4f("u_Color", glm::vec4(1,0,0,1));
-        glm::vec3 vOffsetL = -camera_view.m_Orientation * 2.0f;
+        glm::vec3 vOffsetL = -camera_view.m_Orientation * 10.0f;
         glm::mat4 modelV_L = glm::translate(glm::mat4(1.0f), camera_view.m_Position + vOffsetL)
                           * glm::scale(glm::mat4(1.0f), glm::vec3(1.0f));
         shader.SetUniformMat4f("u_MVP", projL * viewL * modelV_L);
@@ -164,7 +162,8 @@ glm::scale(glm::mat4(1.0f), glm::vec3(20.0f));
         shader.Bind();
         shader.SetUniform1i("mode",1);
         shader.SetUniform4f("u_Color", glm::vec4(1,0,0,1));
-        glm::mat4 modelV = glm::translate(glm::mat4(1.0f), camera_view.m_Position) * glm::scale(glm::mat4(1.0f), glm::vec3(1.0f));
+        glm::vec3 Offset = -camera_view.m_Orientation * 10.0f;
+        glm::mat4 modelV = glm::translate(glm::mat4(1.0f), camera_view.m_Position + Offset) * glm::scale(glm::mat4(1.0f), glm::vec3(1.0f));
         shader.SetUniformMat4f("u_MVP", projR * viewR * modelV);
         glBindVertexArray(vao);
         glDrawArrays(GL_TRIANGLES,0,36);
@@ -221,11 +220,25 @@ void framebuffer_size_callback(GLFWwindow* win,int w,int h){
 }
 
 void SaveScreenshot(int w,int h){
+
     std::filesystem::create_directory("screenshots");
     std::ostringstream oss; oss<<"screenshots/screenshot_"<<std::setw(3)<<std::setfill('0')<<screenshotId++<<".png";
-    std::string fn=oss.str(); std::vector<unsigned char>px(w*h*3);
-    glPixelStorei(GL_PACK_ALIGNMENT,1); glReadBuffer(GL_FRONT); glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,px.data());
-    for(int y=0;y<h/2;++y) for(int x=0;x<w*3;++x) std::swap(px[y*w*3+x],px[(h-1-y)*w*3+x]);
-    if(!stbi_write_png(fn.c_str(),w,h,3,px.data(),w*3)) std::cerr<<"[Screenshot] failed "<<fn<<std::endl;
-    else std::cout<<"[Screenshot] saved "<<fn<<std::endl;
+    std::string fn=oss.str();
+    std::vector<unsigned char>px(w*h*3);
+    glPixelStorei(GL_PACK_ALIGNMENT,1);
+    glReadBuffer(GL_FRONT);
+    glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,px.data());
+    for(int y=0;y<h/2;++y) {
+        for(int x=0;x<w*3;++x) {
+            std::swap(px[y*w*3+x],px[(h-1-y)*w*3+x]);
+        }
+    }
+    if(!stbi_write_png(fn.c_str(),w,h,3,px.data(),w*3))
+    {
+        std::cerr<<"[Screenshot] failed "<<fn<<std::endl;
+    }
+    else
+    {
+        std::cout<<"[Screenshot] saved "<<fn<<std::endl;
+    }
 }
