@@ -32,7 +32,7 @@ Camera camera_view(glm::vec3(67.0f, 627.5f, 169.9f),
 Camera camera_global(glm::vec3(67.0f, 627.5f, 169.9f),
               glm::vec3(0.0f, 1.0f, 0.0f),
               -128.1f, -42.4f);
-//camera_global.
+              
 // Camera camera = camera_view;
 float lastX = SCR_WIDTH / 2.0f;
 float lastY = SCR_HEIGHT / 2.0f;
@@ -43,6 +43,8 @@ float deltaTime = 0.0f;
 float lastFrame = 0.0f;
 
 unsigned int screenshotNumber = 0;
+
+int screenShotCounter = 1;
 
 // Callback functions - matching tutorial approach
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
@@ -189,7 +191,7 @@ void processInput(GLFWwindow *window)
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
         camera_view.ProcessKeyboard(RIGHT, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_P) == GLFW_PRESS)
-        SaveScreenshot("src/res/screenShots/", SCR_WIDTH, SCR_HEIGHT);
+        SaveScreenshot("../bin/res/screenShots/", 800, 600);
     
 }
 
@@ -250,7 +252,7 @@ void SaveScreenshot(const std::string& filename, int width, int height)
 
     // Read pixels from the framebuffer
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadBuffer(GL_FRONT); // or GL_BACK if you're double-buffering
+    glReadBuffer(GL_BACK); // or GL_BACK if you're double-buffering
     glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels);
 
     // Flip image vertically (OpenGL's origin is bottom-left, images use top-left)
@@ -262,11 +264,20 @@ void SaveScreenshot(const std::string& filename, int width, int height)
         }
     }
 
+    // Create dynamic filename
+    std::ostringstream filenameStream;
+    filenameStream << filename << screenShotCounter << ".png";
+    std::string fullFilename = filenameStream.str();
+
     // Write image as PNG
-    if (!stbi_write_png(filename.c_str(), width, height, 3, pixels, width * 3))
+    if (!stbi_write_png(fullFilename.c_str(), width, height, 3, pixels, width * 3))
     {
-        std::cout << "Saving screenshot to: " << filename << "\n";
-        std::cout << "failed to save screenshot\n";
+        std::cout << "failed to save screenshot to: " << fullFilename.c_str() << "\n";;
+    }
+    else
+    {
+        std::cout << "Saving screenshot to: " << fullFilename.c_str() << "\n";
+        screenShotCounter++;
     }
 
     delete[] pixels;
