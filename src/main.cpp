@@ -45,7 +45,7 @@ void processInput(GLFWwindow*);
 void mouse_callback(GLFWwindow*,double,double);
 void scroll_callback(GLFWwindow*,double,double);
 void framebuffer_size_callback(GLFWwindow*,int,int);
-void SaveScreenshot(int,int);
+void SaveScreenshot(int width, int height, bool rightOnly = false);
 
 int main(){
     // GLFW init
@@ -197,8 +197,15 @@ void processInput(GLFWwindow* win){
     if(glfwGetKey(win,GLFW_KEY_R)==GLFW_PRESS&&rOk){recording=!recording;rOk=false;if(recording){path.clear();std::cout<<"[Record] ON";}else std::cout<<"[Record] recorded "<<path.size()<<" poses";}
     if(glfwGetKey(win,GLFW_KEY_R)==GLFW_RELEASE) rOk=true;
 
-    static bool pOk=true;
-    if(glfwGetKey(win,GLFW_KEY_P)==GLFW_PRESS&&pOk){SaveScreenshot(SCR_WIDTH,SCR_HEIGHT);pOk=false;}if(glfwGetKey(win,GLFW_KEY_P)==GLFW_RELEASE) pOk=true;
+    static bool pOk = true;
+    if (glfwGetKey(win, GLFW_KEY_P) == GLFW_PRESS && pOk) {
+        int w, h;
+        glfwGetFramebufferSize(win, &w, &h);           // robust to window resize
+        SaveScreenshot(w, h, true);                    // right-view only
+        pOk = false;
+    }
+    if (glfwGetKey(win, GLFW_KEY_P) == GLFW_RELEASE) pOk = true;
+
 
     static bool spOk=true;
     if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_PRESS&&spOk){wireframe=!wireframe;glPolygonMode(GL_FRONT_AND_BACK,wireframe?GL_LINE:GL_FILL);spOk=false;}if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_RELEASE) spOk=true;
@@ -219,26 +226,34 @@ void framebuffer_size_callback(GLFWwindow* win,int w,int h){
     glViewport(0,0,w,h);
 }
 
-void SaveScreenshot(int w,int h){
+void SaveScreenshot(int winW, int winH, bool rightOnly)
+{
+    // pick rectangle
+    int x = rightOnly ?  winW / 2 : 0;
+    int w = rightOnly ?  winW / 2 : winW;
+    int y = 0, h = winH;
 
     std::filesystem::create_directory("screenshots");
-    std::ostringstream oss; oss<<"screenshots/screenshot_"<<std::setw(3)<<std::setfill('0')<<screenshotId++<<".png";
-    std::string fn=oss.str();
-    std::vector<unsigned char>px(w*h*3);
-    glPixelStorei(GL_PACK_ALIGNMENT,1);
+    static unsigned int screenshotId = 0;          // local to this TU
+    std::ostringstream oss;
+    oss << "screenshots/screenshot_"
+        << std::setw(3) << std::setfill('0') << screenshotId++
+        << ".png";
+    std::string fn = oss.str();
+
+    std::vector<unsigned char> px(w * h * 3);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadBuffer(GL_FRONT);
-    glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,px.data());
-    for(int y=0;y<h/2;++y) {
-        for(int x=0;x<w*3;++x) {
-            std::swap(px[y*w*3+x],px[(h-1-y)*w*3+x]);
-        }
-    }
-    if(!stbi_write_png(fn.c_str(),w,h,3,px.data(),w*3))
-    {
-        std::cerr<<"[Screenshot] failed "<<fn<<std::endl;
-    }
+    glReadPixels(x, y, w, h, GL_RGB, GL_UNSIGNED_BYTE, px.data());
+
+    /* vertical flip */
+    for (int row = 0; row < h / 2; ++row)
+        for (int col = 0; col < w * 3; ++col)
+            std::swap(px[row * w * 3 + col], px[(h - 1 - row) * w * 3 + col]);
+
+    if (stbi_write_png(fn.c_str(), w, h, 3, px.data(), w * 3))
+        std::cout << "[Screenshot] saved " << fn << '\n';
     else
-    {
-        std::cout<<"[Screenshot] saved "<<fn<<std::endl;
-    }
+        std::cerr << "[Screenshot] failed " << fn << '\n';
 }
+
