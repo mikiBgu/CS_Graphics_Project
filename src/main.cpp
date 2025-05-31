@@ -2,7 +2,7 @@
 // Stage A – dual‑viewport navigation with recording & screenshots.
 // Single shader (basic.shader) with 'mode' uniform: 0=terrain,1=flat-color.
 // ----------------------------------------------------------------------------
-
+#define GLM_ENABLE_EXPERIMENTAL // enable GLM experimental features
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -10,6 +10,8 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <stb/stb_image_write.h>
+#include <glm/gtx/quaternion.hpp>   
+
 
 #include "Shader.h"
 #include "Camera.h"
@@ -34,6 +36,17 @@ Camera* activeCam = &camera_view;
 struct Pose { glm::vec3 pos; glm::quat rot; };
 std::vector<Pose> path;
 bool recording = false;
+// ────────────── BOOK-MARK & PLAYBACK ──────────────
+struct Bookmark {
+    glm::vec3 pos;
+    float yaw;
+    float pitch;
+};
+float bookmarkScale = 10.0f;   // tweak in one place
+std::vector<Bookmark> views;
+bool playbackMode = false;
+int  viewIdx      = 0;
+
 bool firstMouse = true;
 double lastX=SCR_WIDTH*0.5, lastY=SCR_HEIGHT*0.5;
 unsigned int screenshotId=0;
@@ -84,6 +97,24 @@ int main(){
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,(void*)0);
     glBindVertexArray(0);
+
+    // ────────── ARROW VAO/VBO (shaft + cone) ──────────
+    GLuint arrowVAO, arrowVBO;
+    {
+        std::vector<glm::vec3> pts = {
+            {0,0,0},  {0,0,1},                 // shaft  (line strip)
+            {0, 0.05f,1}, {0,-0.05f,1}, {0.15f,0,1.3f}   // cone   (triangles)
+        };
+        glGenVertexArrays(1,&arrowVAO);
+        glGenBuffers(1,&arrowVBO);
+        glBindVertexArray(arrowVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, arrowVBO);
+        glBufferData(GL_ARRAY_BUFFER,
+                    pts.size()*sizeof(glm::vec3), pts.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,(void*)0);
+        glBindVertexArray(0);
+    }
 
     std::cout<<"Controls: Tab,WASD+,.:,R,P,Space,Esc"<<std::endl;
 
@@ -172,6 +203,43 @@ int main(){
         glfwPollEvents();
 
         if(recording) path.push_back({ camera_view.m_Position, glm::quat_cast(camera_view.GetViewMatrix()) });
+    //  ── draw red arrows for every bookmark ──
+    if (!views.empty())
+    {
+        glDisable(GL_DEPTH_TEST);
+        shader.Bind();
+        shader.SetUniform1i("mode",1);
+        shader.SetUniform4f("u_Color", glm::vec4(1,0,0,1));   // bright red
+
+        for (const auto& bk : views)
+        {
+            glm::vec3 fwd;
+            fwd.x =  cos(glm::radians(bk.yaw)) * cos(glm::radians(bk.pitch));
+            fwd.y =  sin(glm::radians(bk.pitch));
+            fwd.z =  sin(glm::radians(bk.yaw)) * cos(glm::radians(bk.pitch));
+
+            glm::mat4 model =
+                glm::translate(glm::mat4(1), bk.pos + glm::vec3(0,40,0))
+                * glm::mat4_cast(glm::rotation(glm::vec3(0,0,1), fwd))
+                * glm::scale(glm::mat4(1), glm::vec3(1,1,80));
+
+            shader.SetUniformMat4f("u_MVP", projL * viewL * model);
+            glBindVertexArray(arrowVAO);
+            glDrawArrays(GL_LINE_STRIP, 0, 2);   // shaft
+            glDrawArrays(GL_TRIANGLES,  2, 3);   // cone
+        }
+        glEnable(GL_DEPTH_TEST);
+    }
+
+        // ── playback mode: warp camera to next bookmark ──
+        if (playbackMode && !views.empty()) {
+            camera_view.m_Position = views[viewIdx].pos;
+            camera_view.yaw   = views[viewIdx].yaw;
+            camera_view.pitch = views[viewIdx].pitch;
+            camera_view.UpdateView();
+        }
+
+
     }
 
     glDeleteVertexArrays(1,&vao);
@@ -184,14 +252,30 @@ int main(){
 
 
 void processInput(GLFWwindow* win){
-    if(glfwGetKey(win,GLFW_KEY_ESCAPE)==GLFW_PRESS) glfwSetWindowShouldClose(win,true);
-    static bool tabOk=true;
-    if(glfwGetKey(win,GLFW_KEY_TAB)==GLFW_PRESS&&tabOk){activeCam=(activeCam==&camera_view?&camera_global:&camera_view);tabOk=false;}
-    if(glfwGetKey(win,GLFW_KEY_TAB)==GLFW_RELEASE) tabOk=true;
-    if(glfwGetKey(win,GLFW_KEY_W)==GLFW_PRESS) activeCam->ProcessKeyboard(FORWARD,deltaTime);
-    if(glfwGetKey(win,GLFW_KEY_S)==GLFW_PRESS) activeCam->ProcessKeyboard(BACKWARD,deltaTime);
-    if(glfwGetKey(win,GLFW_KEY_A)==GLFW_PRESS) activeCam->ProcessKeyboard(LEFT,deltaTime);
-    if(glfwGetKey(win,GLFW_KEY_D)==GLFW_PRESS) activeCam->ProcessKeyboard(RIGHT,deltaTime);
+    
+ if (glfwGetKey(win, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+        glfwSetWindowShouldClose(win, true);
+
+    /* ───────────────────────────────
+       1.  Guard against WASD / TAB while in playback
+       ─────────────────────────────── */
+    if (playbackMode) {
+        activeCam = &camera_view;          // force FP cam
+    } else {
+        /* TAB  – swap cameras (only when *not* in playback) */
+        static bool tabOk = true;
+        if (glfwGetKey(win, GLFW_KEY_TAB) == GLFW_PRESS && tabOk) {
+            activeCam = (activeCam == &camera_view ? &camera_global : &camera_view);
+            tabOk = false;
+        }
+        if (glfwGetKey(win, GLFW_KEY_TAB) == GLFW_RELEASE) tabOk = true;
+
+        /* WASD  – move whichever cam is active */
+        if (glfwGetKey(win, GLFW_KEY_W) == GLFW_PRESS) activeCam->ProcessKeyboard(FORWARD,  deltaTime);
+        if (glfwGetKey(win, GLFW_KEY_S) == GLFW_PRESS) activeCam->ProcessKeyboard(BACKWARD, deltaTime);
+        if (glfwGetKey(win, GLFW_KEY_A) == GLFW_PRESS) activeCam->ProcessKeyboard(LEFT,     deltaTime);
+        if (glfwGetKey(win, GLFW_KEY_D) == GLFW_PRESS) activeCam->ProcessKeyboard(RIGHT,    deltaTime);
+    }
 
     static bool rOk=true;
     if(glfwGetKey(win,GLFW_KEY_R)==GLFW_PRESS&&rOk){recording=!recording;rOk=false;if(recording){path.clear();std::cout<<"[Record] ON";}else std::cout<<"[Record] recorded "<<path.size()<<" poses";}
@@ -205,10 +289,65 @@ void processInput(GLFWwindow* win){
         pOk = false;
     }
     if (glfwGetKey(win, GLFW_KEY_P) == GLFW_RELEASE) pOk = true;
+    static bool bOk = true;
+    if (glfwGetKey(win, GLFW_KEY_B) == GLFW_PRESS && bOk) {
+        views.push_back({ camera_view.m_Position,
+                        camera_view.yaw,
+                        camera_view.pitch });
 
+        int w, h;                             // one-shot screenshot of right pane
+        glfwGetFramebufferSize(win, &w, &h);
+        SaveScreenshot(w, h, /*rightOnly=*/true);
+
+        std::cout << "[Bookmark] #" << views.size() << " saved\n";
+        bOk = false;
+}
+if (glfwGetKey(win, GLFW_KEY_B) == GLFW_RELEASE) bOk = true;
 
     static bool spOk=true;
     if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_PRESS&&spOk){wireframe=!wireframe;glPolygonMode(GL_FRONT_AND_BACK,wireframe?GL_LINE:GL_FILL);spOk=false;}if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_RELEASE) spOk=true;
+    // ---- Shift+R  = toggle playback mode ----
+static bool srOk = true;
+if (glfwGetKey(win, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS &&
+        glfwGetKey(win, GLFW_KEY_R)          == GLFW_PRESS && srOk)
+    {
+        if (!views.empty())                   // only if we have bookmarks
+        {
+            playbackMode = !playbackMode;
+            viewIdx = 0;                      // start at first bookmark
+            camera_view.m_Position = views[0].pos;
+            camera_view.yaw   = views[0].yaw;
+            camera_view.pitch = views[0].pitch;
+            camera_view.UpdateView();         // <─ existing public helper
+        }
+        std::cout << "[Playback] " << (playbackMode ? "ON" : "OFF") << '\n';
+        srOk = false;
+    }
+    if (glfwGetKey(win, GLFW_KEY_R) == GLFW_RELEASE ||
+        glfwGetKey(win, GLFW_KEY_LEFT_SHIFT) == GLFW_RELEASE) srOk = true;
+    // ---- playback navigation ----
+    if (playbackMode && !views.empty()) {
+        static bool leftOk = true, rightOk = true;
+
+        if (glfwGetKey(win, GLFW_KEY_LEFT) == GLFW_PRESS && leftOk) {
+            viewIdx = (viewIdx == 0) ? 0 : viewIdx - 1;
+            leftOk = false;
+        }
+        if (glfwGetKey(win, GLFW_KEY_RIGHT) == GLFW_PRESS && rightOk) {
+            viewIdx = (viewIdx == (int)views.size() - 1) ? viewIdx : viewIdx + 1;
+            rightOk = false;
+        }
+        if (glfwGetKey(win, GLFW_KEY_LEFT)  == GLFW_RELEASE) leftOk  = true;
+        if (glfwGetKey(win, GLFW_KEY_RIGHT) == GLFW_RELEASE) rightOk = true;
+
+        // warp the view camera immediately
+        camera_view.m_Position = views[viewIdx].pos;
+        camera_view.yaw   = views[viewIdx].yaw;
+        camera_view.pitch = views[viewIdx].pitch;
+        camera_view.UpdateView();
+}
+
+
 }
 
 void mouse_callback(GLFWwindow* win,double xpos,double ypos){
