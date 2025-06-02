@@ -39,24 +39,35 @@ void main() {
         return;
     } else if (mode == 2) {
         // Color picking mode - output unique colors based on position
-        // Convert world position to normalized color
-        vec3 normalizedPos = (WorldPos + vec3(1000.0)) / 2000.0;  // Normalize to 0-1 range
+        vec3 normalizedPos = (WorldPos + vec3(1000.0)) / 2000.0;
         FragColor = vec4(normalizedPos, 1.0);
         return;
     }
 
-    // Use texture coordinates to determine height
-    float normalizedHeight = TexCoord.y;  // Use V coordinate as height
+    // Normalize height to 0-1 range based on actual terrain height range
+    float normalizedHeight = (WorldPos.y + 32.0) / 128.0;  // Adjust to match DEM height range
+    normalizedHeight = clamp(normalizedHeight, 0.0, 1.0);  // Ensure we stay in 0-1 range
     
     if (displayGrayscale == 1) {
         FragColor = vec4(normalizedHeight);
     } else {
-        if (normalizedHeight < 0.3) {
-            FragColor = vec4(0.0, 0.2 + normalizedHeight, 0.5 + normalizedHeight * 0.5, 1.0);
-        } else if (normalizedHeight < 0.6) {
-            FragColor = vec4(normalizedHeight - 0.3, 0.3 + normalizedHeight * 0.5, 0.7 - normalizedHeight * 0.5, 1.0);
+        // Four-zone terrain coloring: blue valleys -> green lowlands -> brown mountains -> white peaks
+        if (normalizedHeight < 0.2) {
+            // Blue valleys (deep blue to lighter blue)
+            float t = normalizedHeight / 0.2;
+            FragColor = vec4(0.0, 0.0, 0.4 + 0.3 * t, 1.0);
+        } else if (normalizedHeight < 0.4) {
+            // Green lowlands (transition from blue to green)
+            float t = (normalizedHeight - 0.2) / 0.2;
+            FragColor = vec4(0.0, 0.3 + 0.4 * t, 0.7 - 0.3 * t, 1.0);
+        } else if (normalizedHeight < 0.7) {
+            // Brown mountains (transition from green to brown)
+            float t = (normalizedHeight - 0.4) / 0.3;
+            FragColor = vec4(0.3 + 0.3 * t, 0.7 - 0.4 * t, 0.4 - 0.2 * t, 1.0);
         } else {
-            FragColor = vec4(0.3 + normalizedHeight * 0.7, 0.6 + normalizedHeight * 0.4, 0.2 + normalizedHeight * 0.8, 1.0);
+            // White peaks (transition from brown to white)
+            float t = (normalizedHeight - 0.7) / 0.3;
+            FragColor = vec4(0.6 + 0.4 * t, 0.3 + 0.7 * t, 0.2 + 0.8 * t, 1.0);
         }
     }
 }

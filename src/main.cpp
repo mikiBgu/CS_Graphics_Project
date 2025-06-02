@@ -209,7 +209,7 @@ int main(){
 
     // resources
     Shader shader("res/shaders/basic.shader");
-    Dem terrain("res/dems/iceland_heightmap.png", 1024);
+    Dem terrain("res/dems/iceland_heightmap.png", 256);
 
     // cube setup
     float cubeV[] = { /* 36*3 positions as before */

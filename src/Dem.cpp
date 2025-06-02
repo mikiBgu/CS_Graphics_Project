@@ -21,8 +21,8 @@ Dem::Dem(const std::string &DemPath, int textureSize) : textureSize(textureSize)
     textures.clear();
     
     // Following tutorial approach for vertex data
-    float yScale = 64.0f / 256.0f; 
-    float yShift = 16.0f;
+    float yScale = 128.0f / 256.0f;  // Doubled the height scale
+    float yShift = 32.0f;            // Doubled the shift to maintain proportions
     int rez = 8; // Resolution factor, 1 means use every pixel
     
     // Calculate number of textures needed
