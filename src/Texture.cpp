@@ -42,6 +42,13 @@ Texture::Texture(const std::string& filepath)
     }
 }
 
+Texture::Texture(unsigned int textureID, int width, int height)
+    : m_RendererID(textureID), m_Filepath(""), m_LocalBuffer(nullptr), m_Width(width), m_Height(height), m_Components(4)
+{
+    // This constructor takes an existing OpenGL texture ID and its dimensions
+    // No need to load or create a new texture
+}
+
 Texture::~Texture()
 {
     GLCall(glDeleteTextures(1, &m_RendererID));

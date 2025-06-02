@@ -4,17 +4,22 @@
 #version 330 core
 
 layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec2 aTexCoord;
+
 uniform mat4 u_MVP;
+out vec2 TexCoord;
 out float Height;
 
 void main() {
     gl_Position = u_MVP * vec4(aPos, 1.0);
+    TexCoord = aTexCoord;
     Height = aPos.y;
 }
 
 #shader fragment
 #version 330 core
 
+in vec2 TexCoord;
 in float Height;
 out vec4 FragColor;
 
@@ -22,6 +27,7 @@ out vec4 FragColor;
 uniform int mode;
 uniform int displayGrayscale;
 uniform vec4 u_Color;
+uniform sampler2D u_Texture;
 
 void main() {
     if (mode == 1) {
@@ -30,8 +36,9 @@ void main() {
         return;
     }
 
-    // Terrain shading pass
-    float normalizedHeight = clamp((Height + 16.0) / 64.0, 0.0, 1.0);
+    // Use texture coordinates to determine height
+    float normalizedHeight = TexCoord.y;  // Use V coordinate as height
+    
     if (displayGrayscale == 1) {
         FragColor = vec4(normalizedHeight);
     } else {

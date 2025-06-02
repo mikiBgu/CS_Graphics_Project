@@ -4,7 +4,7 @@
 #include <iostream>
 #include <glm/glm.hpp>
 
-Dem::Dem(const std::string &DemPath) {
+Dem::Dem(const std::string &DemPath, int textureSize) : textureSize(textureSize) {
     // Load heightmap using stb_image
     stbi_set_flip_vertically_on_load(true); // Match tutorial convention
     unsigned char *data = stbi_load(DemPath.c_str(), &width, &height, &nrChannels, 0);
@@ -18,13 +18,62 @@ Dem::Dem(const std::string &DemPath) {
     // Clear previous data if any
     vertices.clear();
     indices.clear();
+    textures.clear();
     
     // Following tutorial approach for vertex data
     float yScale = 64.0f / 256.0f; 
     float yShift = 16.0f;
     int rez = 1; // Resolution factor, 1 means use every pixel
     
-    // Step 1: Generate vertices - using tutorial approach
+    // Calculate number of textures needed
+    int numTexturesX = (width + textureSize - 1) / textureSize;
+    int numTexturesY = (height + textureSize - 1) / textureSize;
+    
+    // Create textures for each tile
+    for (int ty = 0; ty < numTexturesY; ty++) {
+        for (int tx = 0; tx < numTexturesX; tx++) {
+            // Calculate tile dimensions
+            int tileWidth = std::min(textureSize, width - tx * textureSize);
+            int tileHeight = std::min(textureSize, height - ty * textureSize);
+            
+            // Create texture data for this tile
+            std::vector<unsigned char> tileData(tileWidth * tileHeight * 4, 0);
+            for (int y = 0; y < tileHeight; y++) {
+                for (int x = 0; x < tileWidth; x++) {
+                    int srcX = tx * textureSize + x;
+                    int srcY = ty * textureSize + y;
+                    if (srcX < width && srcY < height) {
+                        unsigned char* pixelOffset = data + (srcX + width * srcY) * nrChannels;
+                        unsigned char height = pixelOffset[0];
+                        
+                        // Store height in RGBA format, using exact same calculation as vertex heights
+                        int idx = (y * tileWidth + x) * 4;
+                        float vertexHeight = (int)height * yScale - yShift;
+                        float normalizedHeight = (vertexHeight + 16.0f) / 64.0f;  // Match original vertex height normalization
+                        normalizedHeight = std::max(0.0f, std::min(1.0f, normalizedHeight));
+                        unsigned char normalizedByte = (unsigned char)(normalizedHeight * 255.0f);
+                        tileData[idx] = normalizedByte;     // R
+                        tileData[idx + 1] = normalizedByte; // G
+                        tileData[idx + 2] = normalizedByte; // B
+                        tileData[idx + 3] = 255;    // A
+                    }
+                }
+            }
+            
+            // Create texture from tile data
+            unsigned int textureID;
+            glGenTextures(1, &textureID);
+            glBindTexture(GL_TEXTURE_2D, textureID);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, tileWidth, tileHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, tileData.data());
+            glGenerateMipmap(GL_TEXTURE_2D);
+            
+            // Create Texture object and store it
+            Texture* texture = new Texture(textureID, tileWidth, tileHeight);
+            textures.push_back(texture);
+        }
+    }
+    
+    // Step 1: Generate vertices with texture coordinates
     for (int i = 0; i < height; i++) {
         for (int j = 0; j < width; j++) {
             unsigned char* pixelOffset = data + (j + width * i) * nrChannels;
@@ -35,14 +84,17 @@ Dem::Dem(const std::string &DemPath) {
             vertices.push_back((int)y * yScale - yShift); // vy
             vertices.push_back(-width / 2.0f + width * j / (float)width); // vz
             
-            // Note: We're only storing position data here, not color
-            // This matches the tutorial which only uses position data
+            // Push texture coordinates
+            float texX = (float)j / width;
+            float texY = (float)i / height;
+            vertices.push_back(texX); // u
+            vertices.push_back(texY); // v
         }
     }
     
-    std::cout << "Loaded " << vertices.size() / 3 << " vertices" << std::endl;
+    std::cout << "Loaded " << vertices.size() / 5 << " vertices" << std::endl;
     
-    // Step 2: Generate indices for triangle strips - directly from tutorial
+    // Step 2: Generate indices for triangle strips
     for (int i = 0; i < height - 1; i += rez) {
         for (int j = 0; j < width; j += rez) {
             for (int k = 0; k < 2; k++) {
@@ -74,7 +126,8 @@ Dem::Dem(const std::string &DemPath) {
     ebo->Bind();
     
     VertexBufferLayout layout;
-    layout.Push<float>(3); // Position (x, y, z) only
+    layout.Push<float>(3); // Position (x, y, z)
+    layout.Push<float>(2); // Texture coordinates (u, v)
     vao.AddBuffer(*vbo, layout);
     
     // Unbind everything
@@ -86,6 +139,16 @@ Dem::Dem(const std::string &DemPath) {
 Dem::~Dem() {
     delete vbo;
     delete ebo;
+    for (Texture* texture : textures) {
+        delete texture;
+    }
+}
+
+Texture* Dem::GetTextureAt(int x, int y) const {
+    int tx = x / textureSize;
+    int ty = y / textureSize;
+    int numTexturesX = (width + textureSize - 1) / textureSize;
+    return textures[ty * numTexturesX + tx];
 }
 
 void Dem::Draw(Shader &shader) const {
@@ -102,6 +165,15 @@ void Dem::Draw(Shader &shader) const {
     
     // Draw using triangle strips as in tutorial
     for (unsigned strip = 0; strip < numStrips; strip++) {
+        // Calculate which texture to use for this strip
+        int texY = (strip * textureSize) / height;
+        int texX = 0;
+        Texture* texture = GetTextureAt(texX, texY);
+        if (texture) {
+            texture->Bind(0);
+            shader.SetUniform1i("u_Texture", 0);
+        }
+        
         glDrawElements(GL_TRIANGLE_STRIP,          // primitive type
                       numTrisPerStrip + 2,        // number of indices (tris + 2)
                       GL_UNSIGNED_INT,            // index data type

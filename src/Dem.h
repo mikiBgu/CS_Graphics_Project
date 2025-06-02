@@ -7,6 +7,7 @@
 #include "VertexBuffer.h"
 #include "IndexBuffer.h"
 #include "Shader.h"
+#include "Texture.h"
 
 class Dem {
 private:
@@ -22,6 +23,10 @@ private:
     VertexBuffer* vbo;
     IndexBuffer* ebo;
     
+    // Textures
+    std::vector<Texture*> textures;
+    int textureSize; // Size of each texture tile
+    
     // Rendering mode
     bool wireframeMode = false;
     
@@ -31,7 +36,7 @@ private:
     
 public:
     // Constructor that takes path to heightmap image
-    Dem(const std::string& DemPath);
+    Dem(const std::string& DemPath, int textureSize = 256);
     
     // Destructor
     ~Dem();
@@ -45,4 +50,7 @@ public:
     // Get terrain dimensions
     int GetWidth() const { return width; }
     int GetHeight() const { return height; }
+    
+    // Get texture at position
+    Texture* GetTextureAt(int x, int y) const;
 };

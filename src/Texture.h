@@ -14,6 +14,7 @@ class Texture
         int m_Width, m_Height, m_Components;
     public:
         Texture(const std::string& filepath);
+        Texture(unsigned int textureID, int width, int height); // Constructor for existing texture
         ~Texture();
 
         void Bind(unsigned int slot = 0) const;
