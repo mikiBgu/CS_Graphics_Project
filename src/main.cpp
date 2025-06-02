@@ -45,6 +45,18 @@ unsigned int screenshotId=0;
 bool wireframe=false;
 int displayGray=0;
 
+// New array for camera positions
+struct CameraPose {
+    glm::vec3 position;
+    glm::vec3 orientation;
+    float yaw;
+    float pitch;
+};
+std::vector<CameraPose> cameraPoses;
+size_t currentPoseIndex = 0;
+bool playbackMode = false;
+bool ctrlROk = true;
+
 // Replace the single picked position with a vector of picked positions
 struct PickedPoint {
     glm::vec3 position;
@@ -332,14 +344,95 @@ void processInput(GLFWwindow* win){
     static bool tabOk=true;
     if(glfwGetKey(win,GLFW_KEY_TAB)==GLFW_PRESS&&tabOk){activeCam=(activeCam==&camera_view?&camera_global:&camera_view);tabOk=false;}
     if(glfwGetKey(win,GLFW_KEY_TAB)==GLFW_RELEASE) tabOk=true;
-    if(glfwGetKey(win,GLFW_KEY_W)==GLFW_PRESS) activeCam->ProcessKeyboard(FORWARD,deltaTime);
-    if(glfwGetKey(win,GLFW_KEY_S)==GLFW_PRESS) activeCam->ProcessKeyboard(BACKWARD,deltaTime);
-    if(glfwGetKey(win,GLFW_KEY_A)==GLFW_PRESS) activeCam->ProcessKeyboard(LEFT,deltaTime);
-    if(glfwGetKey(win,GLFW_KEY_D)==GLFW_PRESS) activeCam->ProcessKeyboard(RIGHT,deltaTime);
+
+    // Handle Ctrl+R for playback mode
+    if(glfwGetKey(win,GLFW_KEY_LEFT_CONTROL)==GLFW_PRESS && glfwGetKey(win,GLFW_KEY_R)==GLFW_PRESS && ctrlROk) {
+        playbackMode = !playbackMode;
+        if(playbackMode) {
+            // Disable recording mode when entering playback
+            recording = false;
+            // Don't reset currentPoseIndex here, keep it at the last recorded position
+            std::cout << "[Playback] Mode ON - Use arrow keys to navigate poses (current index: " << currentPoseIndex << ")" << std::endl;
+        } else {
+            std::cout << "[Playback] Mode OFF" << std::endl;
+        }
+        ctrlROk = false;
+    }
+    if(glfwGetKey(win,GLFW_KEY_R)==GLFW_RELEASE) ctrlROk = true;
+
+    // Only process normal camera movement if not in playback mode
+    if(!playbackMode) {
+        if(glfwGetKey(win,GLFW_KEY_W)==GLFW_PRESS) activeCam->ProcessKeyboard(FORWARD,deltaTime);
+        if(glfwGetKey(win,GLFW_KEY_S)==GLFW_PRESS) activeCam->ProcessKeyboard(BACKWARD,deltaTime);
+        if(glfwGetKey(win,GLFW_KEY_A)==GLFW_PRESS) activeCam->ProcessKeyboard(LEFT,deltaTime);
+        if(glfwGetKey(win,GLFW_KEY_D)==GLFW_PRESS) activeCam->ProcessKeyboard(RIGHT,deltaTime);
+    } else {
+        // Handle arrow keys in playback mode
+        static bool leftOk = true, rightOk = true;
+        
+        if(glfwGetKey(win,GLFW_KEY_LEFT)==GLFW_PRESS && leftOk) {
+            if(currentPoseIndex > 0) {
+                currentPoseIndex--;
+                // Update camera to selected pose
+                const CameraPose& pose = cameraPoses[currentPoseIndex];
+                camera_view.m_Position = pose.position;
+                camera_view.m_Orientation = pose.orientation;
+                camera_view.yaw = pose.yaw;
+                camera_view.pitch = pose.pitch;
+                camera_view.UpdateView();
+                std::cout << "[Playback] Camera Pose " << currentPoseIndex << " of " << cameraPoses.size()-1 << std::endl;
+            }
+            leftOk = false;
+        }
+        if(glfwGetKey(win,GLFW_KEY_LEFT)==GLFW_RELEASE) leftOk = true;
+        
+        if(glfwGetKey(win,GLFW_KEY_RIGHT)==GLFW_PRESS && rightOk) {
+            if(currentPoseIndex < cameraPoses.size()-1) {
+                currentPoseIndex++;
+                // Update camera to selected pose
+                const CameraPose& pose = cameraPoses[currentPoseIndex];
+                camera_view.m_Position = pose.position;
+                camera_view.m_Orientation = pose.orientation;
+                camera_view.yaw = pose.yaw;
+                camera_view.pitch = pose.pitch;
+                camera_view.UpdateView();
+                std::cout << "[Playback] Camera Pose " << currentPoseIndex << " of " << cameraPoses.size()-1 << std::endl;
+            }
+            rightOk = false;
+        }
+        if(glfwGetKey(win,GLFW_KEY_RIGHT)==GLFW_RELEASE) rightOk = true;
+    }
 
     static bool rOk=true;
-    if(glfwGetKey(win,GLFW_KEY_R)==GLFW_PRESS&&rOk){recording=!recording;rOk=false;if(recording){path.clear();std::cout<<"[Record] ON";}else std::cout<<"[Record] recorded "<<path.size()<<" poses";}
+    if(glfwGetKey(win,GLFW_KEY_R)==GLFW_PRESS&&rOk){
+        // Only allow recording if not in playback mode
+        if(!playbackMode) {
+            recording=!recording;
+            rOk=false;
+            if(recording){
+                cameraPoses.clear();
+                std::cout<<"[Record] ON - Press B to add positions"<<std::endl;
+            } else {
+                std::cout<<"[Record] recorded "<<cameraPoses.size()<<" camera positions"<<std::endl;
+            }
+        }
+    }
     if(glfwGetKey(win,GLFW_KEY_R)==GLFW_RELEASE) rOk=true;
+
+    // Add position when B is pressed in recording mode
+    static bool bOk = true;
+    if(recording && !playbackMode && glfwGetKey(win,GLFW_KEY_B)==GLFW_PRESS && bOk) {
+        CameraPose newPose;
+        newPose.position = camera_view.m_Position;
+        newPose.orientation = camera_view.m_Orientation;
+        newPose.yaw = camera_view.yaw;
+        newPose.pitch = camera_view.pitch;
+        cameraPoses.push_back(newPose);
+        currentPoseIndex = cameraPoses.size() - 1;
+        std::cout << "[Record] Added camera position " << cameraPoses.size() << " (index: " << currentPoseIndex << ")" << std::endl;
+        bOk = false;
+    }
+    if(glfwGetKey(win,GLFW_KEY_B)==GLFW_RELEASE) bOk = true;
 
     static bool pOk = true;
     if (glfwGetKey(win, GLFW_KEY_P) == GLFW_PRESS && pOk) {
