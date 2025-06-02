@@ -10,6 +10,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <stb/stb_image_write.h>
+#include <cmath>  // Add this for std::fmod
 
 #include "Shader.h"
 #include "Camera.h"
@@ -20,6 +21,10 @@
 #include <filesystem>
 #include <sstream>
 #include <iomanip>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 static const unsigned int SCR_WIDTH = 1280;
 static const unsigned int SCR_HEIGHT = 720;
@@ -40,12 +45,147 @@ unsigned int screenshotId=0;
 bool wireframe=false;
 int displayGray=0;
 
+// Replace the single picked position with a vector of picked positions
+struct PickedPoint {
+    glm::vec3 position;
+    glm::vec3 color;  // Store color for each point
+};
+std::vector<PickedPoint> pickedPoints;
+bool colorPickingMode = false;
+
 // prototypes
 void processInput(GLFWwindow*);
 void mouse_callback(GLFWwindow*,double,double);
 void scroll_callback(GLFWwindow*,double,double);
 void framebuffer_size_callback(GLFWwindow*,int,int);
 void SaveScreenshot(int width, int height, bool rightOnly = false);
+
+// Add this function before main()
+glm::vec3 ReadColorAtPixel(GLFWwindow* window, int x, int y) {
+    unsigned char pixel[4];
+    glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    
+    // Convert color back to world position
+    float xPos = (pixel[0] / 255.0f) * 2000.0f - 1000.0f;
+    float yPos = (pixel[1] / 255.0f) * 2000.0f - 1000.0f;
+    float zPos = (pixel[2] / 255.0f) * 2000.0f - 1000.0f;
+    
+    return glm::vec3(xPos, yPos, zPos);
+}
+
+// Add this function to create a sphere mesh
+void CreateSphereMesh(std::vector<float>& vertices, std::vector<unsigned int>& indices, float radius, int sectors, int stacks) {
+    vertices.clear();
+    indices.clear();
+    
+    // Generate vertices
+    for (int i = 0; i <= stacks; ++i) {
+        float stackAngle = M_PI / 2 - i * M_PI / stacks;
+        float xy = radius * cosf(stackAngle);
+        float z = radius * sinf(stackAngle);
+        
+        for (int j = 0; j <= sectors; ++j) {
+            float sectorAngle = j * 2 * M_PI / sectors;
+            float x = xy * cosf(sectorAngle);
+            float y = xy * sinf(sectorAngle);
+            
+            vertices.push_back(x);
+            vertices.push_back(y);
+            vertices.push_back(z);
+        }
+    }
+    
+    // Generate indices
+    for (int i = 0; i < stacks; ++i) {
+        int k1 = i * (sectors + 1);
+        int k2 = k1 + sectors + 1;
+        
+        for (int j = 0; j < sectors; ++j, ++k1, ++k2) {
+            if (i != 0) {
+                indices.push_back(k1);
+                indices.push_back(k2);
+                indices.push_back(k1 + 1);
+            }
+            
+            if (i != (stacks - 1)) {
+                indices.push_back(k1 + 1);
+                indices.push_back(k2);
+                indices.push_back(k2 + 1);
+            }
+        }
+    }
+}
+
+// Modify DrawPickedPoint to draw spheres
+void DrawPickedPoints(Shader& shader, const glm::mat4& mvp) {
+    if (pickedPoints.empty()) return;
+    
+    // Create sphere mesh (only once)
+    static std::vector<float> sphereVertices;
+    static std::vector<unsigned int> sphereIndices;
+    static bool sphereCreated = false;
+    
+    if (!sphereCreated) {
+        CreateSphereMesh(sphereVertices, sphereIndices, 2.0f, 16, 16);
+        sphereCreated = true;
+    }
+    
+    // Create and bind VAO/VBO for the sphere
+    GLuint vao, vbo, ebo;
+    glGenVertexArrays(1, &vao);
+    glGenBuffers(1, &vbo);
+    glGenBuffers(1, &ebo);
+    
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, sphereVertices.size() * sizeof(float), sphereVertices.data(), GL_STATIC_DRAW);
+    
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sphereIndices.size() * sizeof(unsigned int), sphereIndices.data(), GL_STATIC_DRAW);
+    
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
+    
+    // Draw each picked point
+    shader.Bind();
+    shader.SetUniform1i("mode", 1);
+    
+    for (const auto& point : pickedPoints) {
+        shader.SetUniform4f("u_Color", glm::vec4(point.color, 1.0f));
+        glm::mat4 model = glm::translate(glm::mat4(1.0f), point.position);
+        shader.SetUniformMat4f("u_MVP", mvp * model);
+        glDrawElements(GL_TRIANGLES, sphereIndices.size(), GL_UNSIGNED_INT, 0);
+    }
+    
+    // Cleanup
+    glDeleteBuffers(1, &ebo);
+    glDeleteBuffers(1, &vbo);
+    glDeleteVertexArrays(1, &vao);
+}
+
+// Add mouse button callback function
+void mouse_button_callback(GLFWwindow* window, int button, int action, int mods) {
+    if (colorPickingMode && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+        double xpos, ypos;
+        glfwGetCursorPos(window, &xpos, &ypos);
+        
+        // Convert window coordinates to viewport coordinates
+        int viewportX = (int)xpos;
+        int viewportY = SCR_HEIGHT - (int)ypos; // Flip Y coordinate
+        
+        // Read color at mouse position
+        glm::vec3 position = ReadColorAtPixel(window, viewportX, viewportY);
+        
+        // Generate a unique color for this point
+        glm::vec3 color = glm::vec3(
+            std::fmod(pickedPoints.size() * 0.1f, 1.0f),
+            std::fmod(pickedPoints.size() * 0.2f, 1.0f),
+            std::fmod(pickedPoints.size() * 0.3f, 1.0f)
+        );
+        
+        pickedPoints.push_back({position, color});
+    }
+}
 
 int main(){
     // GLFW init
@@ -62,6 +202,7 @@ int main(){
     glfwSetFramebufferSizeCallback(window,framebuffer_size_callback);
     glfwSetCursorPosCallback(window,mouse_callback);
     glfwSetScrollCallback(window,scroll_callback);
+    glfwSetMouseButtonCallback(window, mouse_button_callback);
     glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
     if(!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)){ std::cerr<<"GLAD init failed"<<std::endl; return -1; }
     glEnable(GL_DEPTH_TEST);
@@ -151,12 +292,15 @@ int main(){
         glViewport(SCR_WIDTH/2,0,SCR_WIDTH/2,SCR_HEIGHT);
         shader.Bind();
         // TERRAIN PASS
-        shader.SetUniform1i("mode",0);
+        shader.SetUniform1i("mode", colorPickingMode ? 2 : 0);
         shader.SetUniform1i("displayGrayscale", displayGray);
         glm::mat4 projR = glm::perspective(glm::radians(camera_view.Zoom), (float)SCR_WIDTH/2 / SCR_HEIGHT, 0.1f, 10000.f);
         glm::mat4 viewR = camera_view.GetViewMatrix();
         shader.SetUniformMat4f("u_MVP", projR * viewR);
         terrain.Draw(shader);
+
+        // Draw all picked points
+        DrawPickedPoints(shader, projR * viewR);
 
         // VIEW CAMERA CUBE PASS
         shader.Bind();
@@ -206,16 +350,39 @@ void processInput(GLFWwindow* win){
     }
     if (glfwGetKey(win, GLFW_KEY_P) == GLFW_RELEASE) pOk = true;
 
-
     static bool spOk=true;
     if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_PRESS&&spOk){wireframe=!wireframe;glPolygonMode(GL_FRONT_AND_BACK,wireframe?GL_LINE:GL_FILL);spOk=false;}if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_RELEASE) spOk=true;
+
+    static bool cPickOk = true;
+    if (glfwGetKey(win, GLFW_KEY_C) == GLFW_PRESS && cPickOk) {
+        colorPickingMode = !colorPickingMode;
+        glfwSetInputMode(win, GLFW_CURSOR, colorPickingMode ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
+        cPickOk = false;
+    }
+    if (glfwGetKey(win, GLFW_KEY_C) == GLFW_RELEASE) cPickOk = true;
+
+    // Add key to clear picked points
+    static bool clearOk = true;
+    if (glfwGetKey(win, GLFW_KEY_X) == GLFW_PRESS && clearOk) {
+        pickedPoints.clear();
+        clearOk = false;
+    }
+    if (glfwGetKey(win, GLFW_KEY_X) == GLFW_RELEASE) clearOk = true;
 }
 
-void mouse_callback(GLFWwindow* win,double xpos,double ypos){
-    if(firstMouse){lastX=xpos;lastY=ypos;firstMouse=false;}
-    float xoff=float(xpos-lastX), yoff=float(lastY-ypos);
-    lastX=xpos; lastY=ypos;
-    activeCam->ProcessMouseMovement(xoff,yoff);
+void mouse_callback(GLFWwindow* win, double xpos, double ypos) {
+    if (firstMouse) {
+        lastX = xpos;
+        lastY = ypos;
+        firstMouse = false;
+    }
+    
+    if (!colorPickingMode) {  // Only process camera movement when not in picking mode
+        float xoff = float(xpos - lastX), yoff = float(lastY - ypos);
+        lastX = xpos;
+        lastY = ypos;
+        activeCam->ProcessMouseMovement(xoff, yoff);
+    }
 }
 
 void scroll_callback(GLFWwindow* win,double xoff,double yoff){

@@ -23,7 +23,7 @@ Dem::Dem(const std::string &DemPath, int textureSize) : textureSize(textureSize)
     // Following tutorial approach for vertex data
     float yScale = 64.0f / 256.0f; 
     float yShift = 16.0f;
-    int rez = 1; // Resolution factor, 1 means use every pixel
+    int rez = 8; // Resolution factor, 1 means use every pixel
     
     // Calculate number of textures needed
     int numTexturesX = (width + textureSize - 1) / textureSize;
