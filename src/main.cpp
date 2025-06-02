@@ -278,7 +278,7 @@ void processInput(GLFWwindow* win){
     }
 
     static bool rOk=true;
-    if(glfwGetKey(win,GLFW_KEY_R)==GLFW_PRESS&&rOk){recording=!recording;rOk=false;if(recording){path.clear();std::cout<<"[Record] ON";}else std::cout<<"[Record] recorded "<<path.size()<<" poses";}
+    if(glfwGetKey(win,GLFW_KEY_R)==GLFW_PRESS&&rOk){recording=!recording;rOk=false;if(recording){path.clear();std::cout<<"[Record] ON\n";}else std::cout<<"[Record] recorded "<<path.size()<<" poses\n";}
     if(glfwGetKey(win,GLFW_KEY_R)==GLFW_RELEASE) rOk=true;
 
     static bool pOk = true;

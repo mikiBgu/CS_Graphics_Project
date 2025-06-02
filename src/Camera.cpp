@@ -73,8 +73,17 @@ void Camera::ProcessMouseScroll(float yoffset)
 
 void Camera::UpdateView() 
 {
+    // Recompute orientation (forward) vector from yaw/pitch
+    glm::vec3 front;
+    front.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
+    front.y = sin(glm::radians(pitch));
+    front.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
+    m_Orientation = glm::normalize(front);
+
+
     m_View = glm::lookAt(m_Position, m_Position + m_Orientation, m_Up);
 }
+
 
 glm::mat4 Camera::GetViewMatrix() const
 {
