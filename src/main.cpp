@@ -624,8 +624,9 @@ void processInput(GLFWwindow* win){
             
             // Use the first 3 points for P3P
             for (int i = 0; i < 3; ++i) {
+                glm::vec2 scaledXPos = pickedPoints[i].mousePosition;
                 points3D.push_back(pickedPoints[i].worldPosition);
-                points2D.push_back(pickedPoints[i].mousePosition);
+                points2D.push_back(scaledXPos);
             }
             
             // Calculate focal length based on FOV
@@ -750,6 +751,7 @@ void mouse_callback(GLFWwindow* win, double xpos, double ypos) {
         float xoff = float(xpos - lastX), yoff = float(lastY - ypos);
         lastX = xpos;
         lastY = ypos;
+        //std::cout << xpos << ", " << ypos << "Calculated x,y mouse coord\n";
         activeCam->ProcessMouseMovement(xoff, yoff);
     }
 }

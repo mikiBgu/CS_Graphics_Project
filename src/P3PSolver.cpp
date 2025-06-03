@@ -25,7 +25,7 @@ std::vector<P3PSolver::Solution> P3PSolver::Solve(
     std::vector<glm::vec2> normalizedPoints;
     for (const auto& point : points2D) {
         normalizedPoints.push_back(glm::vec2(
-        (point.x / (VIEWPORT_WIDTH)) * 2.0f - 1.0f,
+        ((point.x - (VIEWPORT_WIDTH/2)) / (VIEWPORT_WIDTH)) * 2.0f - 1.0f,
             (point.y / (VIEWPORT_HEIGHT/2)) * 2.0f - 1.0f
         ));
     }
@@ -66,7 +66,7 @@ std::vector<P3PSolver::Solution> P3PSolver::Solve(
 
     // Calculate camera position and orientation
     glm::vec3 cameraPos = (points3D[0] + points3D[1] + points3D[2]) / 3.0f;
-    
+
     // Calculate camera orientation
     glm::vec3 forward = glm::normalize(points3D[0] - cameraPos);
     glm::vec3 right = glm::normalize(glm::cross(forward, glm::vec3(0.0f, 1.0f, 0.0f)));
