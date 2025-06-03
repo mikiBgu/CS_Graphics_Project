@@ -260,7 +260,7 @@ int main(){
         processInput(window);
 
         if (colorPickingMode) {
-            // Render to picking framebuffer
+            // First pass: Render to picking framebuffer
             glBindFramebuffer(GL_FRAMEBUFFER, pickingFBO);
             glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -341,7 +341,7 @@ int main(){
         glViewport(SCR_WIDTH/2,0,SCR_WIDTH/2,SCR_HEIGHT);
         shader.Bind();
         // TERRAIN PASS
-        shader.SetUniform1i("mode", colorPickingMode ? 2 : 0);
+        shader.SetUniform1i("mode", 0);  // Always use terrain mode for visual display
         shader.SetUniform1i("displayGrayscale", displayGray);
         glm::mat4 projR = glm::perspective(glm::radians(camera_view.Zoom), (float)SCR_WIDTH/2 / SCR_HEIGHT, 0.1f, 10000.f);
         glm::mat4 viewR = camera_view.GetViewMatrix();
