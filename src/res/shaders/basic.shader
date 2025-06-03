@@ -38,12 +38,12 @@ void main() {
         FragColor = u_Color;
         return;
     }
-    // else if (mode == 2) {
-    //     // Color picking mode - output unique colors based on position
-    //     vec3 normalizedPos = (WorldPos + vec3(1000.0)) / 2000.0;
-    //     FragColor = vec4(normalizedPos, 1.0);
-    //     return;
-    // }
+    else if (mode == 2) {
+        // Color picking mode - output unique colors based on position
+        vec3 normalizedPos = (WorldPos + vec3(1000.0)) / 2000.0;
+        FragColor = vec4(normalizedPos, 1.0);
+        return;
+    }
 
     // Normalize height to 0-1 range based on actual terrain height range
     float normalizedHeight = (WorldPos.y + 32.0) / 128.0;  // Adjust to match DEM height range

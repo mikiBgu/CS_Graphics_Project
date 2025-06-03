@@ -45,16 +45,19 @@ unsigned int screenshotId=0;
 bool wireframe=false;
 int displayGray=0;
 
-// New array for camera positions
-struct CameraPose {
+// New struct for camera positions and vector to store them
+struct CameraPosition {
     glm::vec3 position;
     glm::vec3 orientation;
     float yaw;
     float pitch;
 };
-std::vector<CameraPose> cameraPoses;
-size_t currentPoseIndex = 0;
+std::vector<CameraPosition> cameraPositions;
+size_t currentPositionIndex = 0;
+
+// Playback mode variables
 bool playbackMode = false;
+size_t currentPoseIndex = 0;
 bool ctrlROk = true;
 
 // Replace the single picked position with a vector of picked positions
@@ -290,6 +293,9 @@ int main(){
         glBindVertexArray(vao);
         glDrawArrays(GL_TRIANGLES,0,36);
 
+        // Draw picked points in left viewport
+        DrawPickedPoints(shader, projL * viewL);
+
         // VIEW CAMERA CUBE PASS (LEFT VIEW)
         shader.Bind();
         shader.SetUniform1i("mode",1);
@@ -351,8 +357,8 @@ void processInput(GLFWwindow* win){
         if(playbackMode) {
             // Disable recording mode when entering playback
             recording = false;
-            // Don't reset currentPoseIndex here, keep it at the last recorded position
-            std::cout << "[Playback] Mode ON - Use arrow keys to navigate poses (current index: " << currentPoseIndex << ")" << std::endl;
+            // Don't reset currentPositionIndex here, keep it at the last recorded position
+            std::cout << "[Playback] Mode ON - Use arrow keys to navigate positions (current index: " << currentPositionIndex << ")" << std::endl;
         } else {
             std::cout << "[Playback] Mode OFF" << std::endl;
         }
@@ -371,32 +377,32 @@ void processInput(GLFWwindow* win){
         static bool leftOk = true, rightOk = true;
         
         if(glfwGetKey(win,GLFW_KEY_LEFT)==GLFW_PRESS && leftOk) {
-            if(currentPoseIndex > 0) {
-                currentPoseIndex--;
-                // Update camera to selected pose
-                const CameraPose& pose = cameraPoses[currentPoseIndex];
-                camera_view.m_Position = pose.position;
-                camera_view.m_Orientation = pose.orientation;
-                camera_view.yaw = pose.yaw;
-                camera_view.pitch = pose.pitch;
+            if(currentPositionIndex > 0) {
+                currentPositionIndex--;
+                // Update camera to selected position
+                const CameraPosition& pos = cameraPositions[currentPositionIndex];
+                camera_view.m_Position = pos.position;
+                camera_view.m_Orientation = pos.orientation;
+                camera_view.yaw = pos.yaw;
+                camera_view.pitch = pos.pitch;
                 camera_view.UpdateView();
-                std::cout << "[Playback] Camera Pose " << currentPoseIndex << " of " << cameraPoses.size()-1 << std::endl;
+                std::cout << "[Playback] Position " << currentPositionIndex << " of " << cameraPositions.size()-1 << std::endl;
             }
             leftOk = false;
         }
         if(glfwGetKey(win,GLFW_KEY_LEFT)==GLFW_RELEASE) leftOk = true;
         
         if(glfwGetKey(win,GLFW_KEY_RIGHT)==GLFW_PRESS && rightOk) {
-            if(currentPoseIndex < cameraPoses.size()-1) {
-                currentPoseIndex++;
-                // Update camera to selected pose
-                const CameraPose& pose = cameraPoses[currentPoseIndex];
-                camera_view.m_Position = pose.position;
-                camera_view.m_Orientation = pose.orientation;
-                camera_view.yaw = pose.yaw;
-                camera_view.pitch = pose.pitch;
+            if(currentPositionIndex < cameraPositions.size()-1) {
+                currentPositionIndex++;
+                // Update camera to selected position
+                const CameraPosition& pos = cameraPositions[currentPositionIndex];
+                camera_view.m_Position = pos.position;
+                camera_view.m_Orientation = pos.orientation;
+                camera_view.yaw = pos.yaw;
+                camera_view.pitch = pos.pitch;
                 camera_view.UpdateView();
-                std::cout << "[Playback] Camera Pose " << currentPoseIndex << " of " << cameraPoses.size()-1 << std::endl;
+                std::cout << "[Playback] Position " << currentPositionIndex << " of " << cameraPositions.size()-1 << std::endl;
             }
             rightOk = false;
         }
@@ -410,10 +416,11 @@ void processInput(GLFWwindow* win){
             recording=!recording;
             rOk=false;
             if(recording){
-                cameraPoses.clear();
+                path.clear();
+                cameraPositions.clear();  // Also clear camera positions when starting new recording
                 std::cout<<"[Record] ON - Press B to add positions"<<std::endl;
             } else {
-                std::cout<<"[Record] recorded "<<cameraPoses.size()<<" camera positions"<<std::endl;
+                std::cout<<"[Record] recorded "<<cameraPositions.size()<<" positions"<<std::endl;
             }
         }
     }
@@ -422,37 +429,42 @@ void processInput(GLFWwindow* win){
     // Add position when B is pressed in recording mode
     static bool bOk = true;
     if(recording && !playbackMode && glfwGetKey(win,GLFW_KEY_B)==GLFW_PRESS && bOk) {
-        CameraPose newPose;
-        newPose.position = camera_view.m_Position;
-        newPose.orientation = camera_view.m_Orientation;
-        newPose.yaw = camera_view.yaw;
-        newPose.pitch = camera_view.pitch;
-        cameraPoses.push_back(newPose);
-        currentPoseIndex = cameraPoses.size() - 1;
-        std::cout << "[Record] Added camera position " << cameraPoses.size() << " (index: " << currentPoseIndex << ")" << std::endl;
+        // Add to path for visualization
+        path.push_back({ camera_view.m_Position, glm::quat_cast(camera_view.GetViewMatrix()) });
+        
+        // Add to camera positions for playback
+        CameraPosition newPos;
+        newPos.position = camera_view.m_Position;
+        newPos.orientation = camera_view.m_Orientation;
+        newPos.yaw = camera_view.yaw;
+        newPos.pitch = camera_view.pitch;
+        cameraPositions.push_back(newPos);
+        
+        currentPositionIndex = cameraPositions.size() - 1;  // Update index to the newly added position
+        std::cout << "[Record] Added position " << cameraPositions.size() << " (index: " << currentPositionIndex << ")" << std::endl;
         bOk = false;
     }
     if(glfwGetKey(win,GLFW_KEY_B)==GLFW_RELEASE) bOk = true;
 
-    static bool pOk = true;
-    if (glfwGetKey(win, GLFW_KEY_P) == GLFW_PRESS && pOk) {
-        int w, h;
-        glfwGetFramebufferSize(win, &w, &h);           // robust to window resize
-        SaveScreenshot(w, h, true);                    // right-view only
-        pOk = false;
-    }
-    if (glfwGetKey(win, GLFW_KEY_P) == GLFW_RELEASE) pOk = true;
+    // static bool pOk = true;
+    // if (glfwGetKey(win, GLFW_KEY_P) == GLFW_PRESS && pOk) {
+    //     int w, h;
+    //     glfwGetFramebufferSize(win, &w, &h);           // robust to window resize
+    //     SaveScreenshot(w, h, true);                    // right-view only
+    //     pOk = false;
+    // }
+    // if (glfwGetKey(win, GLFW_KEY_P) == GLFW_RELEASE) pOk = true;
 
     static bool spOk=true;
     if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_PRESS&&spOk){wireframe=!wireframe;glPolygonMode(GL_FRONT_AND_BACK,wireframe?GL_LINE:GL_FILL);spOk=false;}if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_RELEASE) spOk=true;
 
     static bool cPickOk = true;
-    if (glfwGetKey(win, GLFW_KEY_C) == GLFW_PRESS && cPickOk) {
+    if (glfwGetKey(win, GLFW_KEY_P) == GLFW_PRESS && cPickOk) {
         colorPickingMode = !colorPickingMode;
         glfwSetInputMode(win, GLFW_CURSOR, colorPickingMode ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
         cPickOk = false;
     }
-    if (glfwGetKey(win, GLFW_KEY_C) == GLFW_RELEASE) cPickOk = true;
+    if (glfwGetKey(win, GLFW_KEY_P) == GLFW_RELEASE) cPickOk = true;
 
     // Add key to clear picked points
     static bool clearOk = true;
