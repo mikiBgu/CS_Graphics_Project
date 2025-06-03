@@ -15,6 +15,7 @@
 #include "Shader.h"
 #include "Camera.h"
 #include "Dem.h"
+#include "P3PSolver.h"
 
 #include <iostream>
 #include <vector>
@@ -31,9 +32,11 @@ static const unsigned int SCR_HEIGHT = 720;
 float deltaTime = 0.0f, lastFrame = 0.0f;
 
 Camera camera_view(
-    glm::vec3(100.f,300.f,400.f), glm::vec3(0.f,1.f,0.f), -135.f, -20.f);
+    glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.f,1.f,0.f), -135.f, -20.f);
 Camera camera_global(
-    glm::vec3(100.f,300.f,400.f), glm::vec3(0.f,1.f,0.f), -135.f, -20.f);
+    glm::vec3(500.0f, 500.0f, 500.0f), glm::vec3(0.f,1.f,0.f), -135.f, -20.f);
+Camera camera_calculated(  // New camera for storing calculated position
+    glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.f,1.f,0.f), -135.f, -20.f);
 Camera* activeCam = &camera_view;
 
 struct Pose { glm::vec3 pos; glm::quat rot; };
@@ -62,8 +65,9 @@ bool ctrlROk = true;
 
 // Replace the single picked position with a vector of picked positions
 struct PickedPoint {
-    glm::vec3 position;
-    glm::vec3 color;  // Store color for each point
+    glm::vec3 worldPosition;  // 3D world position
+    glm::vec2 mousePosition;  // Relative mouse coordinates (x,y)
+    glm::vec3 color;         // Color for visualization
 };
 std::vector<PickedPoint> pickedPoints;
 bool colorPickingMode = false;
@@ -160,7 +164,7 @@ void DrawPickedPoints(Shader& shader, const glm::mat4& mvp) {
     
     for (const auto& point : pickedPoints) {
         shader.SetUniform4f("u_Color", glm::vec4(point.color, 1.0f));
-        glm::mat4 model = glm::translate(glm::mat4(1.0f), point.position);
+        glm::mat4 model = glm::translate(glm::mat4(1.0f), point.worldPosition);
         shader.SetUniformMat4f("u_MVP", mvp * model);
         glDrawElements(GL_TRIANGLES, sphereIndices.size(), GL_UNSIGNED_INT, 0);
     }
@@ -193,10 +197,16 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
         glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
         
         // Convert color back to world position
-        glm::vec3 position = glm::vec3(
+        glm::vec3 worldPos = glm::vec3(
             pixel[0] * 2000.0f - 1000.0f,
             pixel[1] * 2000.0f - 1000.0f,
             pixel[2] * 2000.0f - 1000.0f
+        );
+        
+        // Calculate relative mouse position (normalized to -1 to 1)
+        glm::vec2 mousePos = glm::vec2(
+            (viewportX / (float)(SCR_WIDTH/2)) * 2.0f - 1.0f,
+            (viewportY / (float)SCR_HEIGHT) * 2.0f - 1.0f
         );
         
         // Generate a unique color for this point
@@ -206,8 +216,84 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
             std::fmod(pickedPoints.size() * 0.3f, 1.0f)
         );
         
-        pickedPoints.push_back({position, color});
+        pickedPoints.push_back({worldPos, mousePos, color});
     }
+}
+
+// Function to create arrow vertices
+void CreateArrowMesh(std::vector<float>& vertices, std::vector<unsigned int>& indices, float length = 20.0f) {
+    vertices.clear();
+    indices.clear();
+    
+    // Arrow shaft
+    vertices.push_back(0.0f); vertices.push_back(0.0f); vertices.push_back(0.0f);  // Start
+    vertices.push_back(0.0f); vertices.push_back(0.0f); vertices.push_back(-length);  // End
+    
+    // Arrow head
+    float headSize = length * 0.2f;
+    vertices.push_back(-headSize); vertices.push_back(0.0f); vertices.push_back(-length + headSize);
+    vertices.push_back(headSize); vertices.push_back(0.0f); vertices.push_back(-length + headSize);
+    vertices.push_back(0.0f); vertices.push_back(headSize); vertices.push_back(-length + headSize);
+    
+    // Indices for shaft
+    indices.push_back(0); indices.push_back(1);
+    
+    // Indices for head
+    indices.push_back(1); indices.push_back(2);
+    indices.push_back(2); indices.push_back(3);
+    indices.push_back(3); indices.push_back(4);
+    indices.push_back(4); indices.push_back(1);
+}
+
+// Function to draw camera arrows
+void DrawCameraArrows(Shader& shader, const glm::mat4& mvp) {
+    static std::vector<float> arrowVertices;
+    static std::vector<unsigned int> arrowIndices;
+    static bool arrowCreated = false;
+    
+    if (!arrowCreated) {
+        CreateArrowMesh(arrowVertices, arrowIndices);
+        arrowCreated = true;
+    }
+    
+    // Create and bind VAO/VBO for the arrow
+    GLuint vao, vbo, ebo;
+    glGenVertexArrays(1, &vao);
+    glGenBuffers(1, &vbo);
+    glGenBuffers(1, &ebo);
+    
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, arrowVertices.size() * sizeof(float), arrowVertices.data(), GL_STATIC_DRAW);
+    
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, arrowIndices.size() * sizeof(unsigned int), arrowIndices.data(), GL_STATIC_DRAW);
+    
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
+    
+    // Draw real camera arrow (red)
+    shader.Bind();
+    shader.SetUniform1i("mode", 1);
+    shader.SetUniform4f("u_Color", glm::vec4(1.0f, 0.0f, 0.0f, 1.0f));
+    
+    glm::mat4 modelReal = glm::translate(glm::mat4(1.0f), camera_view.m_Position);
+    modelReal = modelReal * glm::mat4(glm::quatLookAt(camera_view.m_Orientation, glm::vec3(0.0f, 1.0f, 0.0f)));
+    shader.SetUniformMat4f("u_MVP", mvp * modelReal);
+    glDrawElements(GL_LINES, arrowIndices.size(), GL_UNSIGNED_INT, 0);
+    
+    // Draw calculated camera arrow (green)
+    shader.SetUniform4f("u_Color", glm::vec4(0.0f, 1.0f, 0.0f, 1.0f));
+    
+    glm::mat4 modelCalc = glm::translate(glm::mat4(1.0f), camera_calculated.m_Position);
+    modelCalc = modelCalc * glm::mat4(glm::quatLookAt(camera_calculated.m_Orientation, glm::vec3(0.0f, 1.0f, 0.0f)));
+    shader.SetUniformMat4f("u_MVP", mvp * modelCalc);
+    glDrawElements(GL_LINES, arrowIndices.size(), GL_UNSIGNED_INT, 0);
+    
+    // Cleanup
+    glDeleteBuffers(1, &ebo);
+    glDeleteBuffers(1, &vbo);
+    glDeleteVertexArrays(1, &vao);
 }
 
 int main(){
@@ -326,6 +412,9 @@ int main(){
 
         // Draw picked points in left viewport
         DrawPickedPoints(shader, projL * viewL);
+
+        // Draw camera arrows in left viewport
+        DrawCameraArrows(shader, projL * viewL);
 
         // VIEW CAMERA CUBE PASS (LEFT VIEW)
         shader.Bind();
@@ -510,6 +599,84 @@ void processInput(GLFWwindow* win){
         clearOk = false;
     }
     if (glfwGetKey(win, GLFW_KEY_X) == GLFW_RELEASE) clearOk = true;
+
+    static bool calculateOk = true;
+    if (glfwGetKey(win, GLFW_KEY_C) == GLFW_PRESS && calculateOk) {
+        if (pickedPoints.size() >= 4) {
+            std::cout << "Calculating P3P with 4 points..." << std::endl;
+            
+            // Prepare data for P3P solver
+            std::vector<glm::vec3> points3D;
+            std::vector<glm::vec2> points2D;
+            
+            // Use the first 3 points for P3P
+            for (int i = 0; i < 3; ++i) {
+                points3D.push_back(pickedPoints[i].worldPosition);
+                points2D.push_back(pickedPoints[i].mousePosition);
+            }
+            
+            // Calculate focal length based on FOV
+            float fov = glm::radians(camera_view.Zoom);
+            float focalLength = 1.0f / tan(fov / 2.0f);
+            float aspectRatio = (float)SCR_WIDTH / SCR_HEIGHT;
+            
+            // Solve P3P
+            auto solutions = P3PSolver::Solve(points3D, points2D, focalLength, aspectRatio);
+            
+            if (!solutions.empty()) {
+                // Use the 4th point to validate solutions
+                const glm::vec3& point4_3D = pickedPoints[3].worldPosition;
+                const glm::vec2& point4_2D = pickedPoints[3].mousePosition;
+                
+                // Find the solution that best matches the 4th point
+                float bestError = std::numeric_limits<float>::max();
+                const P3PSolver::Solution* bestSolution = nullptr;
+                
+                for (const auto& solution : solutions) {
+                    // Project the 4th point using this solution
+                    glm::vec2 projected = P3PSolver::ProjectPoint(
+                        point4_3D,
+                        solution.position,
+                        solution.rotation,
+                        focalLength,
+                        aspectRatio
+                    );
+                    
+                    // Calculate error for the 4th point
+                    float error = glm::distance(projected, point4_2D);
+                    
+                    if (error < bestError) {
+                        bestError = error;
+                        bestSolution = &solution;
+                    }
+                }
+                
+                if (bestSolution != nullptr) {
+                    std::cout << "Found camera position: " 
+                             << bestSolution->position.x << ", "
+                             << bestSolution->position.y << ", "
+                             << bestSolution->position.z << std::endl;
+                    std::cout << "Error: " << bestSolution->error << std::endl;
+                    std::cout << "4th point validation error: " << bestError << std::endl;
+                    
+                    // Store calculated position in the new camera
+                    camera_calculated.m_Position = bestSolution->position;
+                    camera_calculated.m_Orientation = glm::vec3(bestSolution->rotation * glm::vec3(0.0f, 0.0f, -1.0f));
+                    camera_calculated.UpdateView();
+                } else {
+                    std::cout << "No valid solution found that matches the 4th point" << std::endl;
+                }
+            } else {
+                std::cout << "No valid P3P solution found" << std::endl;
+            }
+        } else {
+            std::cout << "Need at least 4 picked points for P3P validation" << std::endl;
+        }
+        calculateOk = false;
+    }
+    if (glfwGetKey(win, GLFW_KEY_C) == GLFW_RELEASE) calculateOk = true;
+
+
 }
 
 void mouse_callback(GLFWwindow* win, double xpos, double ypos) {

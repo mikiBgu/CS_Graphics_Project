@@ -24,8 +24,8 @@ private:
     IndexBuffer* ebo;
     
     // Textures
-    std::vector<Texture*> textures;
-    int textureSize; // Size of each texture tile
+    // std::vector<Texture*> textures;
+    // int textureSize; // Size of each texture tile
     
     // Rendering mode
     bool wireframeMode = false;
