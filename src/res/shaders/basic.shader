@@ -26,7 +26,7 @@ in float Height;
 in vec3 WorldPos;  // Add world position input
 out vec4 FragColor;
 
-// 0 = terrain shading; 1 = flat-color for markers/lines; 2 = color picking mode
+// 0 = terrain shading; 1 = flat-color for markers/lines; 2 = color picking mode; 3 = calculated view
 uniform int mode;
 uniform int displayGrayscale;
 uniform vec4 u_Color;
@@ -42,6 +42,22 @@ void main() {
         // Color picking mode - output unique colors based on position
         vec3 normalizedPos = (WorldPos + vec3(1000.0)) / 2000.0;
         FragColor = vec4(normalizedPos, 1.0);
+        return;
+    }
+    else if (mode == 3) {
+        // Calculated view mode - create a wireframe-like effect
+        float gridSize = 50.0;  // Size of the grid cells
+        float lineWidth = 0.02;  // Width of the grid lines
+        
+        // Create grid pattern
+        vec2 grid = fract(WorldPos.xz / gridSize);
+        float gridLines = step(grid.x, lineWidth) + step(grid.y, lineWidth);
+        
+        // Mix between wireframe and terrain color
+        vec4 terrainColor = vec4(0.0, 1.0, 0.0, 0.5);  // Semi-transparent green
+        vec4 wireframeColor = vec4(1.0, 1.0, 1.0, 0.8);  // Semi-transparent white lines
+        
+        FragColor = mix(terrainColor, wireframeColor, gridLines);
         return;
     }
 

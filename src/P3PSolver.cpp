@@ -25,8 +25,8 @@ std::vector<P3PSolver::Solution> P3PSolver::Solve(
     std::vector<glm::vec2> normalizedPoints;
     for (const auto& point : points2D) {
         normalizedPoints.push_back(glm::vec2(
-            (point.x / (VIEWPORT_WIDTH/2)) * 2.0f - 1.0f,
-            (point.y / VIEWPORT_HEIGHT) * 2.0f - 1.0f
+        (point.x / (VIEWPORT_WIDTH)) * 2.0f - 1.0f,
+            (point.y / (VIEWPORT_HEIGHT/2)) * 2.0f - 1.0f
         ));
     }
 
@@ -72,7 +72,13 @@ std::vector<P3PSolver::Solution> P3PSolver::Solve(
     glm::vec3 right = glm::normalize(glm::cross(forward, glm::vec3(0.0f, 1.0f, 0.0f)));
     glm::vec3 up = glm::normalize(glm::cross(right, forward));
     
-    glm::mat3 rotationMatrix(right, up, -forward);
+    // Create rotation matrix from camera basis vectors
+    glm::mat3 rotationMatrix;
+    rotationMatrix[0] = right;    // X axis
+    rotationMatrix[1] = up;       // Y axis
+    rotationMatrix[2] = -forward; // Z axis (negative because camera looks down -Z)
+    
+    // Convert to quaternion
     glm::quat cameraRot = glm::quat_cast(rotationMatrix);
 
     // Create a solution

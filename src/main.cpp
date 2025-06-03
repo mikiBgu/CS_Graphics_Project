@@ -9,7 +9,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include <stb/stb_image_write.h>
 #include <cmath>  // Add this for std::fmod
 
 #include "Shader.h"
@@ -19,9 +18,7 @@
 
 #include <iostream>
 #include <vector>
-#include <filesystem>
-#include <sstream>
-#include <iomanip>
+#include <limits>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -44,9 +41,8 @@ std::vector<Pose> path;
 bool recording = false;
 bool firstMouse = true;
 double lastX=SCR_WIDTH*0.5, lastY=SCR_HEIGHT*0.5;
-unsigned int screenshotId=0;
 bool wireframe=false;
-int displayGray=0;
+bool showCalculatedView = false;  // Flag to control showing calculated view
 
 // New struct for camera positions and vector to store them
 struct CameraPosition {
@@ -60,7 +56,6 @@ size_t currentPositionIndex = 0;
 
 // Playback mode variables
 bool playbackMode = false;
-size_t currentPoseIndex = 0;
 bool ctrlROk = true;
 
 // Replace the single picked position with a vector of picked positions
@@ -82,7 +77,6 @@ void processInput(GLFWwindow*);
 void mouse_callback(GLFWwindow*,double,double);
 void scroll_callback(GLFWwindow*,double,double);
 void framebuffer_size_callback(GLFWwindow*,int,int);
-void SaveScreenshot(int width, int height, bool rightOnly = false);
 void InitializePickingFramebuffer();
 
 // Add this function to create a sphere mesh
@@ -225,24 +219,69 @@ void CreateArrowMesh(std::vector<float>& vertices, std::vector<unsigned int>& in
     vertices.clear();
     indices.clear();
     
-    // Arrow shaft
-    vertices.push_back(0.0f); vertices.push_back(0.0f); vertices.push_back(0.0f);  // Start
-    vertices.push_back(0.0f); vertices.push_back(0.0f); vertices.push_back(-length);  // End
+    // Arrow shaft (cylinder)
+    const int segments = 8;  // Number of segments for the cylinder
+    const float radius = length * 0.05f;  // Shaft radius
+    const float shaftLength = length * 0.7f;  // Length of the shaft
     
-    // Arrow head
-    float headSize = length * 0.2f;
-    vertices.push_back(-headSize); vertices.push_back(0.0f); vertices.push_back(-length + headSize);
-    vertices.push_back(headSize); vertices.push_back(0.0f); vertices.push_back(-length + headSize);
-    vertices.push_back(0.0f); vertices.push_back(headSize); vertices.push_back(-length + headSize);
+    // Create cylinder vertices
+    for (int i = 0; i <= segments; i++) {
+        float angle = (float)i / segments * 2.0f * M_PI;
+        float x = cos(angle) * radius;
+        float y = sin(angle) * radius;
+        
+        // Start of cylinder
+        vertices.push_back(x);
+        vertices.push_back(y);
+        vertices.push_back(0.0f);
+        
+        // End of cylinder
+        vertices.push_back(x);
+        vertices.push_back(y);
+        vertices.push_back(-shaftLength);
+    }
     
-    // Indices for shaft
-    indices.push_back(0); indices.push_back(1);
+    // Create cylinder indices
+    for (int i = 0; i < segments; i++) {
+        int base = i * 2;
+        // First triangle
+        indices.push_back(base);
+        indices.push_back(base + 1);
+        indices.push_back(base + 2);
+        // Second triangle
+        indices.push_back(base + 1);
+        indices.push_back(base + 3);
+        indices.push_back(base + 2);
+    }
     
-    // Indices for head
-    indices.push_back(1); indices.push_back(2);
-    indices.push_back(2); indices.push_back(3);
-    indices.push_back(3); indices.push_back(4);
-    indices.push_back(4); indices.push_back(1);
+    // Arrow head (cone)
+    //const float coneLength = length * 0.3f;  // Length of the cone
+    const float coneRadius = length * 0.1f;  // Base radius of the cone
+    const int coneSegments = 8;  // Number of segments for the cone
+    
+    // Cone tip
+    vertices.push_back(0.0f);
+    vertices.push_back(0.0f);
+    vertices.push_back(-length);
+    
+    // Create cone base vertices
+    for (int i = 0; i < coneSegments; i++) {
+        float angle = (float)i / coneSegments * 2.0f * M_PI;
+        float x = cos(angle) * coneRadius;
+        float y = sin(angle) * coneRadius;
+        
+        vertices.push_back(x);
+        vertices.push_back(y);
+        vertices.push_back(-shaftLength);
+    }
+    
+    // Create cone indices
+    int coneTipIndex = vertices.size() / 3 - coneSegments - 1;
+    for (int i = 0; i < coneSegments; i++) {
+        indices.push_back(coneTipIndex);
+        indices.push_back(coneTipIndex + 1 + i);
+        indices.push_back(coneTipIndex + 1 + ((i + 1) % coneSegments));
+    }
 }
 
 // Function to draw camera arrows
@@ -280,7 +319,7 @@ void DrawCameraArrows(Shader& shader, const glm::mat4& mvp) {
     glm::mat4 modelReal = glm::translate(glm::mat4(1.0f), camera_view.m_Position);
     modelReal = modelReal * glm::mat4(glm::quatLookAt(camera_view.m_Orientation, glm::vec3(0.0f, 1.0f, 0.0f)));
     shader.SetUniformMat4f("u_MVP", mvp * modelReal);
-    glDrawElements(GL_LINES, arrowIndices.size(), GL_UNSIGNED_INT, 0);
+    glDrawElements(GL_TRIANGLES, arrowIndices.size(), GL_UNSIGNED_INT, 0);
     
     // Draw calculated camera arrow (green)
     shader.SetUniform4f("u_Color", glm::vec4(0.0f, 1.0f, 0.0f, 1.0f));
@@ -288,7 +327,7 @@ void DrawCameraArrows(Shader& shader, const glm::mat4& mvp) {
     glm::mat4 modelCalc = glm::translate(glm::mat4(1.0f), camera_calculated.m_Position);
     modelCalc = modelCalc * glm::mat4(glm::quatLookAt(camera_calculated.m_Orientation, glm::vec3(0.0f, 1.0f, 0.0f)));
     shader.SetUniformMat4f("u_MVP", mvp * modelCalc);
-    glDrawElements(GL_LINES, arrowIndices.size(), GL_UNSIGNED_INT, 0);
+    glDrawElements(GL_TRIANGLES, arrowIndices.size(), GL_UNSIGNED_INT, 0);
     
     // Cleanup
     glDeleteBuffers(1, &ebo);
@@ -315,10 +354,12 @@ int main(){
     glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
     if(!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)){ std::cerr<<"GLAD init failed"<<std::endl; return -1; }
     glEnable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);  // Enable blending globally
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     // resources
     Shader shader("res/shaders/basic.shader");
-    Dem terrain("res/dems/iceland_heightmap.png", 256);
+    Dem terrain("res/dems/iceland_heightmap.png");
 
     // cube setup
     float cubeV[] = { /* 36*3 positions as before */
@@ -373,7 +414,6 @@ int main(){
         shader.Bind();
         // TERRAIN PASS
         shader.SetUniform1i("mode", 0);
-        shader.SetUniform1i("displayGrayscale", displayGray);
         glm::mat4 projL = glm::perspective(glm::radians(camera_global.Zoom), (float)SCR_WIDTH/2 / SCR_HEIGHT, 0.1f, 10000.f);
         glm::mat4 viewL = camera_global.GetViewMatrix();
         shader.SetUniformMat4f("u_MVP", projL * viewL);
@@ -399,56 +439,42 @@ int main(){
             glDeleteBuffers(1,&lVBO); glDeleteVertexArrays(1,&lVAO);
         }
         
-        // GLOBAL CAMERA CUBE PASS (LEFT VIEW)
-        shader.Bind();
-        shader.SetUniform1i("mode",1);
-        shader.SetUniform4f("u_Color", glm::vec4(0,0,0,1));
-        // place cube slightly behind the camera for visibility
-        glm::vec3 gOffset = -camera_global.m_Orientation * 10.0f;
-        glm::mat4 modelG = glm::translate(glm::mat4(1.0f), camera_global.m_Position + gOffset) * glm::scale(glm::mat4(1.0f), glm::vec3(1.0f));
-        shader.SetUniformMat4f("u_MVP", projL * viewL * modelG);
-        glBindVertexArray(vao);
-        glDrawArrays(GL_TRIANGLES,0,36);
-
         // Draw picked points in left viewport
         DrawPickedPoints(shader, projL * viewL);
 
         // Draw camera arrows in left viewport
         DrawCameraArrows(shader, projL * viewL);
 
-        // VIEW CAMERA CUBE PASS (LEFT VIEW)
-        shader.Bind();
-        shader.SetUniform1i("mode",1);
-        shader.SetUniform4f("u_Color", glm::vec4(1,0,0,1));
-        glm::vec3 vOffsetL = -camera_view.m_Orientation * 10.0f;
-        glm::mat4 modelV_L = glm::translate(glm::mat4(1.0f), camera_view.m_Position + vOffsetL)
-                          * glm::scale(glm::mat4(1.0f), glm::vec3(1.0f));
-        shader.SetUniformMat4f("u_MVP", projL * viewL * modelV_L);
-        glDrawArrays(GL_TRIANGLES,0,36);
-
         // -------- RIGHT: FIRST-PERSON VIEW --------
         glViewport(SCR_WIDTH/2,0,SCR_WIDTH/2,SCR_HEIGHT);
         shader.Bind();
-        // TERRAIN PASS
-        shader.SetUniform1i("mode", 0);  // Always use terrain mode for visual display
-        shader.SetUniform1i("displayGrayscale", displayGray);
+        
+        // Draw terrain with real camera view
         glm::mat4 projR = glm::perspective(glm::radians(camera_view.Zoom), (float)SCR_WIDTH/2 / SCR_HEIGHT, 0.1f, 10000.f);
         glm::mat4 viewR = camera_view.GetViewMatrix();
         shader.SetUniformMat4f("u_MVP", projR * viewR);
+        shader.SetUniform1i("mode", 0);  // Normal terrain mode
         terrain.Draw(shader);
+
+        // If we have a calculated view, draw it with wireframe effect
+        if (showCalculatedView) {
+            // Enable blending
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            
+            // Draw terrain with calculated camera view
+            glm::mat4 viewCalc = camera_calculated.GetViewMatrix();
+            shader.SetUniformMat4f("u_MVP", projR * viewCalc);
+            shader.SetUniform1i("mode", 0);  // Use flat color mode
+            //shader.SetUniform4f("u_Color", glm::vec4(1.0f, 0.0f, 0.0f, 0.5f));  // Semi-transparent red
+            terrain.Draw(shader);
+            
+            // Disable blending
+            glDisable(GL_BLEND);
+        }
 
         // Draw all picked points
         DrawPickedPoints(shader, projR * viewR);
-
-        // VIEW CAMERA CUBE PASS
-        shader.Bind();
-        shader.SetUniform1i("mode",1);
-        shader.SetUniform4f("u_Color", glm::vec4(1,0,0,1));
-        glm::vec3 Offset = -camera_view.m_Orientation * 10.0f;
-        glm::mat4 modelV = glm::translate(glm::mat4(1.0f), camera_view.m_Position + Offset) * glm::scale(glm::mat4(1.0f), glm::vec3(1.0f));
-        shader.SetUniformMat4f("u_MVP", projR * viewR * modelV);
-        glBindVertexArray(vao);
-        glDrawArrays(GL_TRIANGLES,0,36);
 
         glfwSwapBuffers(window);
         glfwPollEvents();
@@ -468,9 +494,6 @@ int main(){
     return 0;
 }
 
-// ... (callbacks unchanged) ...
-
-
 void processInput(GLFWwindow* win){
     if(glfwGetKey(win,GLFW_KEY_ESCAPE)==GLFW_PRESS) glfwSetWindowShouldClose(win,true);
     static bool tabOk=true;
@@ -483,7 +506,6 @@ void processInput(GLFWwindow* win){
         if(playbackMode) {
             // Disable recording mode when entering playback
             recording = false;
-            // Don't reset currentPositionIndex here, keep it at the last recorded position
             std::cout << "[Playback] Mode ON - Use arrow keys to navigate positions (current index: " << currentPositionIndex << ")" << std::endl;
         } else {
             std::cout << "[Playback] Mode OFF" << std::endl;
@@ -572,15 +594,6 @@ void processInput(GLFWwindow* win){
     }
     if(glfwGetKey(win,GLFW_KEY_B)==GLFW_RELEASE) bOk = true;
 
-    // static bool pOk = true;
-    // if (glfwGetKey(win, GLFW_KEY_P) == GLFW_PRESS && pOk) {
-    //     int w, h;
-    //     glfwGetFramebufferSize(win, &w, &h);           // robust to window resize
-    //     SaveScreenshot(w, h, true);                    // right-view only
-    //     pOk = false;
-    // }
-    // if (glfwGetKey(win, GLFW_KEY_P) == GLFW_RELEASE) pOk = true;
-
     static bool spOk=true;
     if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_PRESS&&spOk){wireframe=!wireframe;glPolygonMode(GL_FRONT_AND_BACK,wireframe?GL_LINE:GL_FILL);spOk=false;}if(glfwGetKey(win,GLFW_KEY_SPACE)==GLFW_RELEASE) spOk=true;
 
@@ -661,8 +674,24 @@ void processInput(GLFWwindow* win){
                     
                     // Store calculated position in the new camera
                     camera_calculated.m_Position = bestSolution->position;
-                    camera_calculated.m_Orientation = glm::vec3(bestSolution->rotation * glm::vec3(0.0f, 0.0f, -1.0f));
+                    
+                    // Convert quaternion to camera orientation
+                    glm::mat4 rotationMatrix = glm::mat4_cast(bestSolution->rotation);
+                    glm::vec3 forward = glm::normalize(glm::vec3(rotationMatrix * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f)));
+                    camera_calculated.m_Orientation = forward;
+                    
+                    // Calculate yaw and pitch from the forward vector
+                    camera_calculated.yaw = glm::degrees(atan2(forward.x, forward.z));
+                    camera_calculated.pitch = glm::degrees(asin(forward.y));
+                    
                     camera_calculated.UpdateView();
+                    
+                    // Enable showing calculated view
+                    showCalculatedView = true;
+                    std::cout << "Calculated view enabled. Camera position: " 
+                             << camera_calculated.m_Position.x << ", "
+                             << camera_calculated.m_Position.y << ", "
+                             << camera_calculated.m_Position.z << std::endl;
                 } else {
                     std::cout << "No valid solution found that matches the 4th point" << std::endl;
                 }
@@ -676,7 +705,38 @@ void processInput(GLFWwindow* win){
     }
     if (glfwGetKey(win, GLFW_KEY_C) == GLFW_RELEASE) calculateOk = true;
 
-
+    static bool qOk = true;
+    if (glfwGetKey(win, GLFW_KEY_Q) == GLFW_PRESS && qOk) {
+        // Reset cameras to original positions
+        camera_view = Camera(
+            glm::vec3(0.0f, 0.0f, 0.0f), 
+            glm::vec3(0.f,1.f,0.f), 
+            -135.f, 
+            -20.f
+        );
+        camera_calculated = Camera(
+            glm::vec3(0.0f, 0.0f, 0.0f), 
+            glm::vec3(0.f,1.f,0.f), 
+            -135.f, 
+            -20.f
+        );
+        
+        // Clear picked points
+        pickedPoints.clear();
+        
+        // Disable calculated view
+        showCalculatedView = false;
+        
+        // Disable color picking mode if active
+        if (colorPickingMode) {
+            colorPickingMode = false;
+            glfwSetInputMode(win, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        }
+        
+        std::cout << "Reset complete - Ready for new calculations" << std::endl;
+        qOk = false;
+    }
+    if (glfwGetKey(win, GLFW_KEY_Q) == GLFW_RELEASE) qOk = true;
 }
 
 void mouse_callback(GLFWwindow* win, double xpos, double ypos) {
@@ -728,36 +788,5 @@ void InitializePickingFramebuffer() {
 
     // Unbind the framebuffer
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void SaveScreenshot(int width, int height, bool rightOnly)
-{
-    // pick rectangle
-    int x = rightOnly ?  width / 2 : 0;
-    int w = rightOnly ?  width / 2 : width;
-    int y = 0, h = height;
-
-    std::filesystem::create_directory("screenshots");
-    static unsigned int screenshotId = 0;          // local to this TU
-    std::ostringstream oss;
-    oss << "screenshots/screenshot_"
-        << std::setw(3) << std::setfill('0') << screenshotId++
-        << ".png";
-    std::string fn = oss.str();
-
-    std::vector<unsigned char> px(w * h * 3);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadBuffer(GL_FRONT);
-    glReadPixels(x, y, w, h, GL_RGB, GL_UNSIGNED_BYTE, px.data());
-
-    /* vertical flip */
-    for (int row = 0; row < h / 2; ++row)
-        for (int col = 0; col < w * 3; ++col)
-            std::swap(px[row * w * 3 + col], px[(h - 1 - row) * w * 3 + col]);
-
-    if (stbi_write_png(fn.c_str(), w, h, 3, px.data(), w * 3))
-        std::cout << "[Screenshot] saved " << fn << '\n';
-    else
-        std::cerr << "[Screenshot] failed " << fn << '\n';
 }
 
