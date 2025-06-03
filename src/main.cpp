@@ -68,25 +68,18 @@ struct PickedPoint {
 std::vector<PickedPoint> pickedPoints;
 bool colorPickingMode = false;
 
+// Framebuffer for color picking
+GLuint pickingFBO = 0;
+GLuint pickingTexture = 0;
+GLuint pickingDepthBuffer = 0;
+
 // prototypes
 void processInput(GLFWwindow*);
 void mouse_callback(GLFWwindow*,double,double);
 void scroll_callback(GLFWwindow*,double,double);
 void framebuffer_size_callback(GLFWwindow*,int,int);
 void SaveScreenshot(int width, int height, bool rightOnly = false);
-
-// Add this function before main()
-glm::vec3 ReadColorAtPixel(GLFWwindow* window, int x, int y) {
-    unsigned char pixel[4];
-    glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
-    
-    // Convert color back to world position
-    float xPos = (pixel[0] / 255.0f) * 2000.0f - 1000.0f;
-    float yPos = (pixel[1] / 255.0f) * 2000.0f - 1000.0f;
-    float zPos = (pixel[2] / 255.0f) * 2000.0f - 1000.0f;
-    
-    return glm::vec3(xPos, yPos, zPos);
-}
+void InitializePickingFramebuffer();
 
 // Add this function to create a sphere mesh
 void CreateSphereMesh(std::vector<float>& vertices, std::vector<unsigned int>& indices, float radius, int sectors, int stacks) {
@@ -184,12 +177,27 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
         double xpos, ypos;
         glfwGetCursorPos(window, &xpos, &ypos);
         
-        // Convert window coordinates to viewport coordinates
-        int viewportX = (int)xpos;
-        int viewportY = SCR_HEIGHT - (int)ypos; // Flip Y coordinate
+        // Check if click is in the right viewport
+        if (xpos < SCR_WIDTH/2) {
+            return; // Ignore clicks in left viewport
+        }
         
-        // Read color at mouse position
-        glm::vec3 position = ReadColorAtPixel(window, viewportX, viewportY);
+        // Convert window coordinates to viewport coordinates for right viewport
+        int viewportX = (int)xpos - SCR_WIDTH/2;  // Adjust for right viewport
+        int viewportY = SCR_HEIGHT - (int)ypos;   // Flip Y coordinate
+        
+        // Read from picking framebuffer
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, pickingFBO);
+        float pixel[4];
+        glReadPixels(viewportX, viewportY, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+        
+        // Convert color back to world position
+        glm::vec3 position = glm::vec3(
+            pixel[0] * 2000.0f - 1000.0f,
+            pixel[1] * 2000.0f - 1000.0f,
+            pixel[2] * 2000.0f - 1000.0f
+        );
         
         // Generate a unique color for this point
         glm::vec3 color = glm::vec3(
@@ -243,11 +251,34 @@ int main(){
 
     std::cout<<"Controls: Tab,WASD+,.:,R,P,Space,Esc"<<std::endl;
 
+    InitializePickingFramebuffer();
+
     while(!glfwWindowShouldClose(window)){
         float now = (float)glfwGetTime();
         deltaTime = now - lastFrame;
         lastFrame = now;
         processInput(window);
+
+        if (colorPickingMode) {
+            // Render to picking framebuffer
+            glBindFramebuffer(GL_FRAMEBUFFER, pickingFBO);
+            glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+            // Render right viewport only for picking
+            glViewport(0, 0, SCR_WIDTH/2, SCR_HEIGHT);  // Match right viewport size
+            shader.Bind();
+            shader.SetUniform1i("mode", 2);  // Color picking mode
+            glm::mat4 projR = glm::perspective(glm::radians(camera_view.Zoom), (float)(SCR_WIDTH/2) / SCR_HEIGHT, 0.1f, 10000.f);
+            glm::mat4 viewR = camera_view.GetViewMatrix();
+            shader.SetUniformMat4f("u_MVP", projR * viewR);
+            terrain.Draw(shader);
+
+            // Switch back to default framebuffer
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        }
+
+        // Regular rendering
         glClearColor(0.1f,0.1f,0.1f,1.0f);
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 
@@ -338,6 +369,12 @@ int main(){
 
     glDeleteVertexArrays(1,&vao);
     glDeleteBuffers(1,&vbo);
+    
+    // Clean up picking framebuffer resources
+    glDeleteFramebuffers(1, &pickingFBO);
+    glDeleteTextures(1, &pickingTexture);
+    glDeleteRenderbuffers(1, &pickingDepthBuffer);
+    
     glfwTerminate();
     return 0;
 }
@@ -498,12 +535,40 @@ void framebuffer_size_callback(GLFWwindow* win,int w,int h){
     glViewport(0,0,w,h);
 }
 
-void SaveScreenshot(int winW, int winH, bool rightOnly)
+void InitializePickingFramebuffer() {
+    // Create and bind the framebuffer
+    glGenFramebuffers(1, &pickingFBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, pickingFBO);
+
+    // Create the texture for color picking
+    glGenTextures(1, &pickingTexture);
+    glBindTexture(GL_TEXTURE_2D, pickingTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pickingTexture, 0);
+
+    // Create and attach depth buffer
+    glGenRenderbuffers(1, &pickingDepthBuffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, pickingDepthBuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, SCR_WIDTH, SCR_HEIGHT);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, pickingDepthBuffer);
+
+    // Check if framebuffer is complete
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        std::cerr << "Framebuffer is not complete!" << std::endl;
+    }
+
+    // Unbind the framebuffer
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void SaveScreenshot(int width, int height, bool rightOnly)
 {
     // pick rectangle
-    int x = rightOnly ?  winW / 2 : 0;
-    int w = rightOnly ?  winW / 2 : winW;
-    int y = 0, h = winH;
+    int x = rightOnly ?  width / 2 : 0;
+    int w = rightOnly ?  width / 2 : width;
+    int y = 0, h = height;
 
     std::filesystem::create_directory("screenshots");
     static unsigned int screenshotId = 0;          // local to this TU
