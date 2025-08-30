@@ -359,7 +359,7 @@ int main(){
 
     // resources
     Shader shader("res/shaders/basic.shader");
-    Dem terrain("res/dems/iceland_heightmap.png");
+    Dem terrain("res/dems/square_height_map.jpeg");
 
     // cube setup
     float cubeV[] = { /* 36*3 positions as before */
@@ -396,7 +396,7 @@ int main(){
             glViewport(0, 0, SCR_WIDTH/2, SCR_HEIGHT);  // Match right viewport size
             shader.Bind();
             shader.SetUniform1i("mode", 2);  // Color picking mode
-            glm::mat4 projR = glm::perspective(glm::radians(camera_view.Zoom), (float)(SCR_WIDTH/2) / SCR_HEIGHT, 0.1f, 10000.f);
+            glm::mat4 projR = glm::perspective(glm::radians(camera_view.Zoom), (float)(SCR_WIDTH/2) / (float)SCR_HEIGHT, 0.1f, 10000.f);
             glm::mat4 viewR = camera_view.GetViewMatrix();
             shader.SetUniformMat4f("u_MVP", projR * viewR);
             terrain.Draw(shader);
@@ -414,7 +414,7 @@ int main(){
         shader.Bind();
         // TERRAIN PASS
         shader.SetUniform1i("mode", 0);
-        glm::mat4 projL = glm::perspective(glm::radians(camera_global.Zoom), (float)SCR_WIDTH/2 / SCR_HEIGHT, 0.1f, 10000.f);
+        glm::mat4 projL = glm::perspective(glm::radians(camera_global.Zoom), (float)(SCR_WIDTH/2) / (float)SCR_HEIGHT, 0.1f, 10000.f);
         glm::mat4 viewL = camera_global.GetViewMatrix();
         shader.SetUniformMat4f("u_MVP", projL * viewL);
         terrain.Draw(shader);
@@ -450,7 +450,7 @@ int main(){
         shader.Bind();
         
         // Draw terrain with real camera view
-        glm::mat4 projR = glm::perspective(glm::radians(camera_view.Zoom), (float)SCR_WIDTH/2 / SCR_HEIGHT, 0.1f, 10000.f);
+        glm::mat4 projR = glm::perspective(glm::radians(camera_view.Zoom), (float)(SCR_WIDTH/2) / (float)SCR_HEIGHT, 0.1f, 10000.f);
         glm::mat4 viewR = camera_view.GetViewMatrix();
         shader.SetUniformMat4f("u_MVP", projR * viewR);
         shader.SetUniform1i("mode", 0);  // Normal terrain mode
