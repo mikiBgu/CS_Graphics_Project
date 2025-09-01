@@ -75,6 +75,14 @@
    ```
 
 
+## How to install opencv:
+
+1. Open `MSYS2` and intall `opencv` using the following command:
+   ```
+   pacman -S mingw-w64-x86_64-opencv
+   ```
+
+
 ## How to compile and run the OpenGL Engine using the Makefile:
 
 

@@ -6,6 +6,10 @@ ifeq ($(OS),Windows_NT) # Windows
     CFLAGS = gcc -std=c11 -Wall -g -I${workspaceFolder}/include -I${workspaceFolder}/src
     CLIBS = -L${workspaceFolder}/lib/windows
     LDFLAGS = -lglfw3dll -lopengl32
+#   Added flags for OPENCV integration
+    CPPFLAGS +=  -IC:/msys64/mingw64/include/opencv4
+    CLIBS += -L/mingw64/lib
+    LDFLAGS += -lopencv_core -lopencv_calib3d
     all: copy_lib_w copy_res_w build
 else
     UNAME_S := $(shell uname -s)
@@ -53,11 +57,13 @@ copy_res_m:
 # Copy library and resources (Windows)
 copy_lib_w:
 	@echo "Copying library for Windows..."
-	xcopy /D /I ${workspaceFolder}\lib\windows\glfw3.dll ${workspaceFolder}\bin\
+	cp -f $(workspaceFolder)/lib/windows/glfw3.dll $(workspaceFolder)/bin/
 
 copy_res_w:
 	@echo "Copying resources for Windows..."
-	xcopy /E /I /Y ${workspaceFolder}\src\res ${workspaceFolder}\bin\res
+	cp -rf $(workspaceFolder)/src/res $(workspaceFolder)/bin/
+
+
 
 # Copy library and resources (Linux)
 copy_lib_l:
