@@ -105,17 +105,37 @@ std::vector<P3PSolver::Solution> P3PSolver::SolveEPNP(
         return solutions;
     }
 
+    std::cout << "\n=== EPNP SOLVER ===" << std::endl;
+    std::cout << "Solving with " << points3D.size() << " points..." << std::endl;
+
     try {
         // Convert GLM vectors to OpenCV format
         cv::Mat objectPoints = GLMVec3ToOpenCV(points3D);
-        cv::Mat imagePoints = GLMVec2ToOpenCV(points2D);
+        
+        // Convert normalized 2D coordinates (-1 to 1) to pixel coordinates (0 to viewport_size)
+        // Note: OpenGL uses bottom-left origin, OpenCV uses top-left origin
+        std::vector<glm::vec2> pixelPoints2D;
+        for (const auto& point : points2D) {
+            // Convert from normalized (-1 to 1) to pixel coordinates (0 to viewport_size)
+            float pixelX = (point.x + 1.0f) * 0.5f * VIEWPORT_WIDTH;
+            // Flip Y coordinate for OpenCV (OpenGL bottom-left vs OpenCV top-left)
+            float pixelY = (1.0f - point.y) * 0.5f * VIEWPORT_HEIGHT;
+            pixelPoints2D.push_back(glm::vec2(pixelX, pixelY));
+        }
+        
+        cv::Mat imagePoints = GLMVec2ToOpenCV(pixelPoints2D);
         
         // Create camera matrix
+        // Convert focal length from normalized coordinates to pixel coordinates
+        float pixelFocalLength = focalLength * (VIEWPORT_WIDTH / 2.0f);
+        
         cv::Mat cameraMatrix = cv::Mat::eye(3, 3, CV_64F);
-        cameraMatrix.at<double>(0, 0) = focalLength;  // fx
-        cameraMatrix.at<double>(1, 1) = focalLength;  // fy
+        cameraMatrix.at<double>(0, 0) = pixelFocalLength;  // fx
+        cameraMatrix.at<double>(1, 1) = pixelFocalLength;  // fy
         cameraMatrix.at<double>(0, 2) = VIEWPORT_WIDTH / 2.0;   // cx
         cameraMatrix.at<double>(1, 2) = VIEWPORT_HEIGHT / 2.0;  // cy
+        
+
         
         // Create distortion coefficients (assuming no distortion)
         cv::Mat distCoeffs = cv::Mat::zeros(5, 1, CV_64F);
@@ -140,17 +160,58 @@ std::vector<P3PSolver::Solution> P3PSolver::SolveEPNP(
             
             // Create solution
             Solution solution;
-            solution.position = glm::vec3(
+            
+            // OpenCV returns camera position in world coordinates, but we need to transform it
+            // OpenCV coordinate system: X-right, Y-down, Z-forward
+            // OpenGL coordinate system: X-right, Y-up, Z-backward
+            glm::vec3 opencvPosition(
                 translationVector.at<double>(0),
                 translationVector.at<double>(1),
                 translationVector.at<double>(2)
             );
-            solution.rotation = OpenCVToGLMQuat(rotationMatrix);
-            solution.error = ComputeError(solution.position, solution.rotation, points3D, points2D, focalLength, aspectRatio);
+            
+            // Proper OpenCV to OpenGL conversion
+            // OpenCV coordinate system: X-right, Y-down, Z-forward
+            // OpenGL coordinate system: X-right, Y-up, Z-backward
+            
+            glm::mat3 opencvR;
+            glm::vec3 opencvT;
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j) {
+                    opencvR[i][j] = static_cast<float>(rotationMatrix.at<double>(i, j));
+                }
+                opencvT[i] = static_cast<float>(translationVector.at<double>(i));
+            }
+            
+            // Camera position in world coordinates: -R^T * T
+            glm::mat3 R_transpose = glm::transpose(opencvR);
+            glm::vec3 cameraPosWorld = -R_transpose * opencvT;
+            
+            // Convert to OpenGL coordinate system
+            // Flip Y and Z axes: OpenCV (Y-down, Z-forward) -> OpenGL (Y-up, Z-backward)
+            glm::vec3 glPosition = glm::vec3(cameraPosWorld.x, -cameraPosWorld.y, -cameraPosWorld.z);
+            
+            // Use OpenCV results directly without coordinate system conversion
+            // The ProjectPoint function will handle the coordinate system differences
+            glm::mat3 glRotMatrix = R_transpose;
+            
+            solution.position = glPosition;
+            solution.rotation = glm::quat_cast(glRotMatrix);
+            solution.error = ComputeError(solution.position, solution.rotation, points3D, points2D, pixelFocalLength, aspectRatio);
+            
+            std::cout << "EPNP Solution: Position(" << solution.position.x << ", " << solution.position.y << ", " << solution.position.z << "), Error: " << solution.error << std::endl;
+            
+            // Validation: Project first 3 points back to 2D and compare
+            std::cout << "Validation (first 3 points):" << std::endl;
+            for (size_t i = 0; i < std::min(points3D.size(), size_t(3)); ++i) {
+                glm::vec2 projected = ProjectPoint(points3D[i], solution.position, solution.rotation, pixelFocalLength, aspectRatio);
+                glm::vec2 original = pixelPoints2D[i];
+                glm::vec2 diff = projected - original;
+                float error = glm::length(diff);
+                std::cout << "  Point " << i << ": Error = " << error << std::endl;
+            }
             
             solutions.push_back(solution);
-            
-            std::cout << "EPNP solved successfully with " << points3D.size() << " points" << std::endl;
         } else {
             std::cout << "EPNP failed to find solution" << std::endl;
         }
@@ -174,9 +235,17 @@ float P3PSolver::ComputeError(
 ) {
     float totalError = 0.0f;
     
+    // Convert normalized 2D points to pixel coordinates for comparison
+    std::vector<glm::vec2> pixelPoints2D;
+    for (const auto& point : points2D) {
+        float pixelX = (point.x + 1.0f) * 0.5f * VIEWPORT_WIDTH;
+        float pixelY = (1.0f - point.y) * 0.5f * VIEWPORT_HEIGHT;
+        pixelPoints2D.push_back(glm::vec2(pixelX, pixelY));
+    }
+    
     for (size_t i = 0; i < points3D.size(); ++i) {
         glm::vec2 projected = ProjectPoint(points3D[i], position, rotation, focalLength, aspectRatio);
-        glm::vec2 diff = projected - points2D[i];
+        glm::vec2 diff = projected - pixelPoints2D[i];
         totalError += glm::dot(diff, diff);
     }
     
@@ -193,15 +262,36 @@ glm::vec2 P3PSolver::ProjectPoint(
     // Transform point to camera space
     glm::vec3 pointCameraSpace = glm::rotate(cameraRotation, point3D - cameraPosition);
     
-    // Project point
-    float x = pointCameraSpace.x / pointCameraSpace.z * focalLength;
-    float y = pointCameraSpace.y / pointCameraSpace.z * focalLength;
+    // Detect if this is an EPNP solution by checking camera position
+    // EPNP solutions tend to have negative Z coordinates
+    bool isEPNPSolution = (cameraPosition.z < 0.0f);
     
-    // Convert to screen coordinates
-    return glm::vec2(
-        (x / aspectRatio + 1.0f) * (VIEWPORT_WIDTH/2),
-        (y + 1.0f) * (VIEWPORT_HEIGHT/2)
-    );
+    // Check if point is behind camera and project accordingly
+    float x, y;
+    if (isEPNPSolution) {
+        // For EPNP solutions, use OpenCV coordinate system: camera looks down +Z
+        if (pointCameraSpace.z <= 0.0f) {
+            return glm::vec2(-1.0f, -1.0f); // Invalid projection
+        }
+        // Project using OpenCV coordinate system: camera looks down +Z
+        x = pointCameraSpace.x / pointCameraSpace.z * focalLength;
+        y = pointCameraSpace.y / pointCameraSpace.z * focalLength;
+    } else {
+        // For actual camera, use OpenGL coordinate system: camera looks down -Z
+        if (pointCameraSpace.z >= 0.0f) {
+            return glm::vec2(-1.0f, -1.0f); // Invalid projection
+        }
+        // Project using OpenGL coordinate system: camera looks down -Z
+        x = pointCameraSpace.x / (-pointCameraSpace.z) * focalLength;
+        y = pointCameraSpace.y / (-pointCameraSpace.z) * focalLength;
+    }
+    
+    // Convert to pixel coordinates (OpenCV format)
+    // Note: OpenCV uses top-left origin, so we need to flip Y
+    float pixelX = x + (VIEWPORT_WIDTH / 2.0f);   // Add principal point
+    float pixelY = (VIEWPORT_HEIGHT / 2.0f) - y;  // Flip Y for OpenCV coordinate system
+    
+    return glm::vec2(pixelX, pixelY);
 }
 
 glm::quat P3PSolver::OpenCVToGLMQuat(const cv::Mat& rotationMatrix) {

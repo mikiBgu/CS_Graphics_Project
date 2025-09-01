@@ -211,6 +211,14 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
             std::fmod(pickedPoints.size() * 0.3f, 1.0f)
         );
         
+        std::cout << "\n=== POINT PICKING DEBUG ===" << std::endl;
+        std::cout << "Mouse click at window coords: (" << xpos << ", " << ypos << ")" << std::endl;
+        std::cout << "Viewport coords: (" << viewportX << ", " << viewportY << ")" << std::endl;
+        std::cout << "Pixel color: (" << pixel[0] << ", " << pixel[1] << ", " << pixel[2] << ", " << pixel[3] << ")" << std::endl;
+        std::cout << "World position: (" << worldPos.x << ", " << worldPos.y << ", " << worldPos.z << ")" << std::endl;
+        std::cout << "Normalized mouse position: (" << mousePos.x << ", " << mousePos.y << ")" << std::endl;
+        std::cout << "Total points picked: " << pickedPoints.size() + 1 << std::endl;
+        
         pickedPoints.push_back({worldPos, mousePos, color});
     }
 }
@@ -508,6 +516,7 @@ void processInput(GLFWwindow* win){
             // Disable recording mode when entering playback
             recording = false;
             std::cout << "[Playback] Mode ON - Use arrow keys to navigate positions (current index: " << currentPositionIndex << ")" << std::endl;
+            std::cout << "[Debug] Current Camera 3D Position: (" << camera_view.m_Position.x << ", " << camera_view.m_Position.y << ", " << camera_view.m_Position.z << ")" << std::endl;
         } else {
             std::cout << "[Playback] Mode OFF" << std::endl;
         }
@@ -536,6 +545,7 @@ void processInput(GLFWwindow* win){
                 camera_view.pitch = pos.pitch;
                 camera_view.UpdateView();
                 std::cout << "[Playback] Position " << currentPositionIndex << " of " << cameraPositions.size()-1 << std::endl;
+                std::cout << "[Debug] Camera 3D Position: (" << camera_view.m_Position.x << ", " << camera_view.m_Position.y << ", " << camera_view.m_Position.z << ")" << std::endl;
             }
             leftOk = false;
         }
@@ -552,6 +562,7 @@ void processInput(GLFWwindow* win){
                 camera_view.pitch = pos.pitch;
                 camera_view.UpdateView();
                 std::cout << "[Playback] Position " << currentPositionIndex << " of " << cameraPositions.size()-1 << std::endl;
+                std::cout << "[Debug] Camera 3D Position: (" << camera_view.m_Position.x << ", " << camera_view.m_Position.y << ", " << camera_view.m_Position.z << ")" << std::endl;
             }
             rightOk = false;
         }
@@ -617,7 +628,8 @@ void processInput(GLFWwindow* win){
     static bool calculateOk = true;
     if (glfwGetKey(win, GLFW_KEY_C) == GLFW_PRESS && calculateOk) {
         if (pickedPoints.size() >= 4) {
-            std::cout << "Calculating camera position with " << pickedPoints.size() << " points using EPNP..." << std::endl;
+            std::cout << "\n=== CAMERA POSE ESTIMATION ===" << std::endl;
+            std::cout << "Calculating camera position with " << pickedPoints.size() << " points..." << std::endl;
             
             // Prepare data for EPNP solver
             std::vector<glm::vec3> points3D;
@@ -634,23 +646,49 @@ void processInput(GLFWwindow* win){
             float focalLength = 1.0f / tan(fov / 2.0f);
             float aspectRatio = (float)SCR_WIDTH / SCR_HEIGHT;
             
+            // Test projection with actual camera position for validation
+            std::cout << "Testing with actual camera position..." << std::endl;
+            
+            // Create a test solution using the actual camera position and orientation
+            P3PSolver::Solution testSolution;
+            testSolution.position = camera_view.m_Position;
+            
+            // Convert camera orientation to quaternion using yaw and pitch directly
+            float yawRad = glm::radians(camera_view.yaw);
+            float pitchRad = glm::radians(camera_view.pitch);
+            
+            // Create quaternion from yaw and pitch
+            glm::quat yawQuat = glm::angleAxis(yawRad, glm::vec3(0.0f, 1.0f, 0.0f));
+            glm::quat pitchQuat = glm::angleAxis(pitchRad, glm::vec3(1.0f, 0.0f, 0.0f));
+            testSolution.rotation = yawQuat * pitchQuat;
+            
+            // Test projection with actual camera (first 3 points)
+            float totalError = 0.0f;
+            for (size_t i = 0; i < std::min(points3D.size(), size_t(3)); ++i) {
+                glm::vec2 projected = P3PSolver::ProjectPoint(points3D[i], testSolution.position, testSolution.rotation, focalLength, aspectRatio);
+                glm::vec2 original = glm::vec2(
+                    (points2D[i].x + 1.0f) * 0.5f * (SCR_WIDTH/2),
+                    (1.0f - points2D[i].y) * 0.5f * SCR_HEIGHT
+                );
+                glm::vec2 diff = projected - original;
+                float error = glm::length(diff);
+                totalError += error;
+            }
+            std::cout << "Actual camera validation error: " << (totalError / 3.0f) << " pixels" << std::endl;
+            
             // Solve using EPNP
             auto solutions = P3PSolver::SolveEPNP(points3D, points2D, focalLength, aspectRatio);
             
             if (!solutions.empty()) {
                 const auto& solution = solutions[0];  // EPNP typically returns one solution
                 
-                std::cout << "Found camera position: " 
-                         << solution.position.x << ", "
-                         << solution.position.y << ", "
-                         << solution.position.z << std::endl;
-                std::cout << "Error: " << solution.error << std::endl;
-                
                 // Store calculated position in the new camera
                 camera_calculated.m_Position = solution.position;
                 
                 // Convert quaternion to camera orientation
                 glm::mat4 rotationMatrix = glm::mat4_cast(solution.rotation);
+                
+                // Use OpenGL style forward vector (Z-backward)
                 glm::vec3 forward = glm::normalize(glm::vec3(rotationMatrix * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f)));
                 camera_calculated.m_Orientation = forward;
                 
