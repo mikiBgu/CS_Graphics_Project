@@ -20,8 +20,6 @@
 #include <vector>
 #include <limits>
 
-#include <opencv2/core.hpp>
-#include <opencv2/calib3d.hpp>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -619,17 +617,16 @@ void processInput(GLFWwindow* win){
     static bool calculateOk = true;
     if (glfwGetKey(win, GLFW_KEY_C) == GLFW_PRESS && calculateOk) {
         if (pickedPoints.size() >= 4) {
-            std::cout << "Calculating P3P with 4 points..." << std::endl;
+            std::cout << "Calculating camera position with " << pickedPoints.size() << " points using EPNP..." << std::endl;
             
-            // Prepare data for P3P solver
+            // Prepare data for EPNP solver
             std::vector<glm::vec3> points3D;
             std::vector<glm::vec2> points2D;
             
-            // Use the first 3 points for P3P
-            for (int i = 0; i < 3; ++i) {
-                glm::vec2 scaledXPos = pickedPoints[i].mousePosition;
-                points3D.push_back(pickedPoints[i].worldPosition);
-                points2D.push_back(scaledXPos);
+            // Use all picked points for EPNP
+            for (const auto& point : pickedPoints) {
+                points3D.push_back(point.worldPosition);
+                points2D.push_back(point.mousePosition);
             }
             
             // Calculate focal length based on FOV
@@ -637,73 +634,43 @@ void processInput(GLFWwindow* win){
             float focalLength = 1.0f / tan(fov / 2.0f);
             float aspectRatio = (float)SCR_WIDTH / SCR_HEIGHT;
             
-            // Solve P3P
-            auto solutions = P3PSolver::Solve(points3D, points2D, focalLength, aspectRatio);
+            // Solve using EPNP
+            auto solutions = P3PSolver::SolveEPNP(points3D, points2D, focalLength, aspectRatio);
             
             if (!solutions.empty()) {
-                // Use the 4th point to validate solutions
-                const glm::vec3& point4_3D = pickedPoints[3].worldPosition;
-                const glm::vec2& point4_2D = pickedPoints[3].mousePosition;
+                const auto& solution = solutions[0];  // EPNP typically returns one solution
                 
-                // Find the solution that best matches the 4th point
-                float bestError = std::numeric_limits<float>::max();
-                const P3PSolver::Solution* bestSolution = nullptr;
+                std::cout << "Found camera position: " 
+                         << solution.position.x << ", "
+                         << solution.position.y << ", "
+                         << solution.position.z << std::endl;
+                std::cout << "Error: " << solution.error << std::endl;
                 
-                for (const auto& solution : solutions) {
-                    // Project the 4th point using this solution
-                    glm::vec2 projected = P3PSolver::ProjectPoint(
-                        point4_3D,
-                        solution.position,
-                        solution.rotation,
-                        focalLength,
-                        aspectRatio
-                    );
-                    
-                    // Calculate error for the 4th point
-                    float error = glm::distance(projected, point4_2D);
-                    
-                    if (error < bestError) {
-                        bestError = error;
-                        bestSolution = &solution;
-                    }
-                }
+                // Store calculated position in the new camera
+                camera_calculated.m_Position = solution.position;
                 
-                if (bestSolution != nullptr) {
-                    std::cout << "Found camera position: " 
-                             << bestSolution->position.x << ", "
-                             << bestSolution->position.y << ", "
-                             << bestSolution->position.z << std::endl;
-                    std::cout << "Error: " << bestSolution->error << std::endl;
-                    std::cout << "4th point validation error: " << bestError << std::endl;
-                    
-                    // Store calculated position in the new camera
-                    camera_calculated.m_Position = bestSolution->position;
-                    
-                    // Convert quaternion to camera orientation
-                    glm::mat4 rotationMatrix = glm::mat4_cast(bestSolution->rotation);
-                    glm::vec3 forward = glm::normalize(glm::vec3(rotationMatrix * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f)));
-                    camera_calculated.m_Orientation = forward;
-                    
-                    // Calculate yaw and pitch from the forward vector
-                    camera_calculated.yaw = glm::degrees(atan2(forward.x, forward.z));
-                    camera_calculated.pitch = glm::degrees(asin(forward.y));
-                    
-                    camera_calculated.UpdateView();
-                    
-                    // Enable showing calculated view
-                    showCalculatedView = true;
-                    std::cout << "Calculated view enabled. Camera position: " 
-                             << camera_calculated.m_Position.x << ", "
-                             << camera_calculated.m_Position.y << ", "
-                             << camera_calculated.m_Position.z << std::endl;
-                } else {
-                    std::cout << "No valid solution found that matches the 4th point" << std::endl;
-                }
+                // Convert quaternion to camera orientation
+                glm::mat4 rotationMatrix = glm::mat4_cast(solution.rotation);
+                glm::vec3 forward = glm::normalize(glm::vec3(rotationMatrix * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f)));
+                camera_calculated.m_Orientation = forward;
+                
+                // Calculate yaw and pitch from the forward vector
+                camera_calculated.yaw = glm::degrees(atan2(forward.x, forward.z));
+                camera_calculated.pitch = glm::degrees(asin(forward.y));
+                
+                camera_calculated.UpdateView();
+                
+                // Enable showing calculated view
+                showCalculatedView = true;
+                std::cout << "Calculated view enabled. Camera position: " 
+                         << camera_calculated.m_Position.x << ", "
+                         << camera_calculated.m_Position.y << ", "
+                         << camera_calculated.m_Position.z << std::endl;
             } else {
-                std::cout << "No valid P3P solution found" << std::endl;
+                std::cout << "No valid EPNP solution found" << std::endl;
             }
         } else {
-            std::cout << "Need at least 4 picked points for P3P validation" << std::endl;
+            std::cout << "Need at least 4 picked points for EPNP" << std::endl;
         }
         calculateOk = false;
     }

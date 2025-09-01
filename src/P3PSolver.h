@@ -4,6 +4,8 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <vector>
+#include <opencv2/core.hpp>
+#include <opencv2/calib3d.hpp>
 
 class P3PSolver {
 public:
@@ -15,6 +17,14 @@ public:
 
     // Solve P3P problem given 3D points and their 2D projections
     static std::vector<Solution> Solve(
+        const std::vector<glm::vec3>& points3D,
+        const std::vector<glm::vec2>& points2D,
+        float focalLength,
+        float aspectRatio
+    );
+
+    // New EPNP solver that can handle more points
+    static std::vector<Solution> SolveEPNP(
         const std::vector<glm::vec3>& points3D,
         const std::vector<glm::vec2>& points2D,
         float focalLength,
@@ -40,4 +50,11 @@ private:
         float focalLength,
         float aspectRatio
     );
+
+    // Helper function to convert OpenCV rotation matrix to GLM quaternion
+    static glm::quat OpenCVToGLMQuat(const cv::Mat& rotationMatrix);
+    
+    // Helper function to convert GLM vectors to OpenCV format
+    static cv::Mat GLMVec3ToOpenCV(const std::vector<glm::vec3>& points3D);
+    static cv::Mat GLMVec2ToOpenCV(const std::vector<glm::vec2>& points2D);
 }; 
