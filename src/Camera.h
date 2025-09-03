@@ -65,7 +65,7 @@ public:
            float initialPitch = 0.0f) 
         : m_Position(position), m_Up(up), yaw(initialYaw), pitch(initialPitch),
           m_KeySensitivity(2.5f * 100.0f), m_MouseSensitivity(0.1f), m_ScrollSensitivity(2.0f), Zoom(45.0f),
-          m_Width(800), m_Height(600)
+          m_Width(1280/2), m_Height(720)
     {
         // Initialize orientation vector
         glm::vec3 front;
