@@ -19,9 +19,8 @@
 #include <iostream>
 #include <vector>
 #include <limits>
+#include <iomanip>
 
-#include <opencv2/core.hpp>
-#include <opencv2/calib3d.hpp>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -64,7 +63,8 @@ bool ctrlROk = true;
 // Replace the single picked position with a vector of picked positions
 struct PickedPoint {
     glm::vec3 worldPosition;  // 3D world position
-    glm::vec2 mousePosition;  // Relative mouse coordinates (x,y)
+    glm::vec2 mousePosition;  // Relative mouse coordinates (x,y) - viewport coordinates
+    glm::vec2 windowCoords;   // Original window coordinates
     glm::vec3 color;         // Color for visualization
 };
 std::vector<PickedPoint> pickedPoints;
@@ -187,6 +187,9 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
         int viewportX = (int)xpos - SCR_WIDTH/2;  // Adjust for right viewport
         int viewportY = SCR_HEIGHT - (int)ypos;   // Flip Y coordinate
         
+        // Store the original window coordinates for reference
+        glm::vec2 windowCoords = glm::vec2(xpos, ypos);
+        
         // Read from picking framebuffer
         glBindFramebuffer(GL_READ_FRAMEBUFFER, pickingFBO);
         float pixel[4];
@@ -200,10 +203,10 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
             pixel[2] * 2000.0f - 1000.0f
         );
         
-        // Calculate relative mouse position (normalized to -1 to 1)
+        // Calculate absolut mouse position
         glm::vec2 mousePos = glm::vec2(
-            (viewportX / (float)(SCR_WIDTH/2)) * 2.0f - 1.0f,
-            (viewportY / (float)SCR_HEIGHT) * 2.0f - 1.0f
+            viewportX,
+            viewportY
         );
         
         // Generate a unique color for this point
@@ -213,7 +216,9 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
             std::fmod(pickedPoints.size() * 0.3f, 1.0f)
         );
         
-        pickedPoints.push_back({worldPos, mousePos, color});
+
+        
+        pickedPoints.push_back({worldPos, mousePos, windowCoords, color});
     }
 }
 
@@ -509,9 +514,9 @@ void processInput(GLFWwindow* win){
         if(playbackMode) {
             // Disable recording mode when entering playback
             recording = false;
-            std::cout << "[Playback] Mode ON - Use arrow keys to navigate positions (current index: " << currentPositionIndex << ")" << std::endl;
+
         } else {
-            std::cout << "[Playback] Mode OFF" << std::endl;
+
         }
         ctrlROk = false;
     }
@@ -537,7 +542,7 @@ void processInput(GLFWwindow* win){
                 camera_view.yaw = pos.yaw;
                 camera_view.pitch = pos.pitch;
                 camera_view.UpdateView();
-                std::cout << "[Playback] Position " << currentPositionIndex << " of " << cameraPositions.size()-1 << std::endl;
+
             }
             leftOk = false;
         }
@@ -553,7 +558,7 @@ void processInput(GLFWwindow* win){
                 camera_view.yaw = pos.yaw;
                 camera_view.pitch = pos.pitch;
                 camera_view.UpdateView();
-                std::cout << "[Playback] Position " << currentPositionIndex << " of " << cameraPositions.size()-1 << std::endl;
+
             }
             rightOk = false;
         }
@@ -569,9 +574,9 @@ void processInput(GLFWwindow* win){
             if(recording){
                 path.clear();
                 cameraPositions.clear();  // Also clear camera positions when starting new recording
-                std::cout<<"[Record] ON - Press B to add positions"<<std::endl;
+
             } else {
-                std::cout<<"[Record] recorded "<<cameraPositions.size()<<" positions"<<std::endl;
+
             }
         }
     }
@@ -592,7 +597,7 @@ void processInput(GLFWwindow* win){
         cameraPositions.push_back(newPos);
         
         currentPositionIndex = cameraPositions.size() - 1;  // Update index to the newly added position
-        std::cout << "[Record] Added position " << cameraPositions.size() << " (index: " << currentPositionIndex << ")" << std::endl;
+
         bOk = false;
     }
     if(glfwGetKey(win,GLFW_KEY_B)==GLFW_RELEASE) bOk = true;
@@ -619,91 +624,54 @@ void processInput(GLFWwindow* win){
     static bool calculateOk = true;
     if (glfwGetKey(win, GLFW_KEY_C) == GLFW_PRESS && calculateOk) {
         if (pickedPoints.size() >= 4) {
-            std::cout << "Calculating P3P with 4 points..." << std::endl;
+            // std::cout << "\n" << std::string(80, '=') << std::endl;
+            // std::cout << "                    CAMERA POSE ESTIMATION" << std::endl;
+            // std::cout << std::string(80, '=') << std::endl;
             
-            // Prepare data for P3P solver
+            // Prepare data for EPNP solver
             std::vector<glm::vec3> points3D;
             std::vector<glm::vec2> points2D;
             
-            // Use the first 3 points for P3P
-            for (int i = 0; i < 3; ++i) {
-                glm::vec2 scaledXPos = pickedPoints[i].mousePosition;
-                points3D.push_back(pickedPoints[i].worldPosition);
-                points2D.push_back(scaledXPos);
+            // Use all picked points for EPNP
+            for (const auto& point : pickedPoints) {
+                points3D.push_back(point.worldPosition);
+                points2D.push_back(point.mousePosition);
             }
             
-            // Calculate focal length based on FOV
+            // Calculate focal length based on ACTUAL camera FOV
             float fov = glm::radians(camera_view.Zoom);
-            float focalLength = 1.0f / tan(fov / 2.0f);
-            float aspectRatio = (float)SCR_WIDTH / SCR_HEIGHT;
             
-            // Solve P3P
-            auto solutions = P3PSolver::Solve(points3D, points2D, focalLength, aspectRatio);
+            // Solve using EPNP
+            auto solutions = P3PSolver::SolveEPNP(points3D, points2D, fov);
             
             if (!solutions.empty()) {
-                // Use the 4th point to validate solutions
-                const glm::vec3& point4_3D = pickedPoints[3].worldPosition;
-                const glm::vec2& point4_2D = pickedPoints[3].mousePosition;
+                const auto& solution = solutions[0];  // EPNP typically returns one solution
+                // Store calculated position in the new camera
+                camera_calculated.m_Position = solution.position;
+                // Convert quaternion to camera orientation
+                glm::mat4 rotationMatrix = glm::mat4_cast(solution.rotation);
                 
-                // Find the solution that best matches the 4th point
-                float bestError = std::numeric_limits<float>::max();
-                const P3PSolver::Solution* bestSolution = nullptr;
+                camera_calculated.m_Orientation = glm::normalize(glm::vec3(-rotationMatrix[0][2], -rotationMatrix[1][2], -rotationMatrix[2][2]));;
                 
-                for (const auto& solution : solutions) {
-                    // Project the 4th point using this solution
-                    glm::vec2 projected = P3PSolver::ProjectPoint(
-                        point4_3D,
-                        solution.position,
-                        solution.rotation,
-                        focalLength,
-                        aspectRatio
-                    );
-                    
-                    // Calculate error for the 4th point
-                    float error = glm::distance(projected, point4_2D);
-                    
-                    if (error < bestError) {
-                        bestError = error;
-                        bestSolution = &solution;
-                    }
-                }
-                
-                if (bestSolution != nullptr) {
-                    std::cout << "Found camera position: " 
-                             << bestSolution->position.x << ", "
-                             << bestSolution->position.y << ", "
-                             << bestSolution->position.z << std::endl;
-                    std::cout << "Error: " << bestSolution->error << std::endl;
-                    std::cout << "4th point validation error: " << bestError << std::endl;
-                    
-                    // Store calculated position in the new camera
-                    camera_calculated.m_Position = bestSolution->position;
-                    
-                    // Convert quaternion to camera orientation
-                    glm::mat4 rotationMatrix = glm::mat4_cast(bestSolution->rotation);
-                    glm::vec3 forward = glm::normalize(glm::vec3(rotationMatrix * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f)));
-                    camera_calculated.m_Orientation = forward;
-                    
-                    // Calculate yaw and pitch from the forward vector
-                    camera_calculated.yaw = glm::degrees(atan2(forward.x, forward.z));
-                    camera_calculated.pitch = glm::degrees(asin(forward.y));
-                    
-                    camera_calculated.UpdateView();
-                    
-                    // Enable showing calculated view
-                    showCalculatedView = true;
-                    std::cout << "Calculated view enabled. Camera position: " 
-                             << camera_calculated.m_Position.x << ", "
-                             << camera_calculated.m_Position.y << ", "
-                             << camera_calculated.m_Position.z << std::endl;
+                // Calculate yaw and pitch from the forward vector
+                camera_calculated.pitch = glm::degrees(asin(camera_calculated.m_Orientation.y));
+                float cosPitch = cos(glm::radians(camera_calculated.pitch));
+                if (cosPitch > 0.001f) {  // Avoid division by zero
+                    camera_calculated.yaw = glm::degrees(atan2(camera_calculated.m_Orientation.z, camera_calculated.m_Orientation.x));
                 } else {
-                    std::cout << "No valid solution found that matches the 4th point" << std::endl;
+                    camera_calculated.yaw = 0.0f;  // Gimbal lock case
                 }
+                
+                camera_calculated.UpdateView();
+                
+                // Enable showing calculated view
+                showCalculatedView = true;
+
             } else {
-                std::cout << "No valid P3P solution found" << std::endl;
+                std::cout << "No solution found" << std::endl;
             }
         } else {
-            std::cout << "Need at least 4 picked points for P3P validation" << std::endl;
+            std::cout << "Not enough points to calculate" << std::endl;
         }
         calculateOk = false;
     }
@@ -737,7 +705,7 @@ void processInput(GLFWwindow* win){
             glfwSetInputMode(win, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
         }
         
-        std::cout << "Reset complete - Ready for new calculations" << std::endl;
+
         qOk = false;
     }
     if (glfwGetKey(win, GLFW_KEY_Q) == GLFW_RELEASE) qOk = true;

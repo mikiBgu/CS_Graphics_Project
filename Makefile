@@ -7,7 +7,6 @@ ifeq ($(OS),Windows_NT) # Windows
     CLIBS = -L${workspaceFolder}/lib/windows
     LDFLAGS = -lglfw3dll -lopengl32
 #   Added flags for OPENCV integration
-    CPPFLAGS +=  -IC:/msys64/mingw64/include/opencv4
     CLIBS += -L/mingw64/lib
     LDFLAGS += -lopencv_core -lopencv_calib3d
     all: copy_lib_w copy_res_w build
@@ -57,7 +56,14 @@ copy_res_m:
 # Copy library and resources (Windows)
 copy_lib_w:
 	@echo "Copying library for Windows..."
+	@mkdir -p ${workspaceFolder}/bin/
 	cp -f $(workspaceFolder)/lib/windows/glfw3.dll $(workspaceFolder)/bin/
+	cp -f $(workspaceFolder)/include/libopencv_calib3d-412.dll $(workspaceFolder)/bin/
+	cp -f $(workspaceFolder)/include/libopencv_core-412.dll $(workspaceFolder)/bin/
+	cp -f $(workspaceFolder)/include/libopencv_features2d-412.dll $(workspaceFolder)/bin/
+	cp -f $(workspaceFolder)/include/libopencv_flann-412.dll $(workspaceFolder)/bin/
+	cp -f $(workspaceFolder)/include/libopencv_imgproc-412.dll $(workspaceFolder)/bin/
+	cp -f $(workspaceFolder)/include/libtbb12.dll $(workspaceFolder)/bin/
 
 copy_res_w:
 	@echo "Copying resources for Windows..."
@@ -74,5 +80,10 @@ copy_res_l:
 	@echo "Copying resources for Linux..."
 	mkdir -p ${workspaceFolder}/bin/res && cp -rf ${workspaceFolder}/src/res/* ${workspaceFolder}/bin/res
 
+# Clean build artifacts
+clean:
+	@echo "Cleaning build artifacts..."
+	@rm -rf $(workspaceFolder)/bin
+
 # Parallel build (add -jN option to run with N jobs)
-.PHONY: all copy_res_m copy_res_w
+.PHONY: all copy_res_m copy_res_w clean
