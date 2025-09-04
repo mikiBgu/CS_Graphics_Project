@@ -15,20 +15,12 @@ public:
         float error;
     };
 
-    // Solve P3P problem given 3D points and their 2D projections
-    static std::vector<Solution> Solve(
-        const std::vector<glm::vec3>& points3D,
-        const std::vector<glm::vec2>& points2D,
-        float focalLength,
-        float aspectRatio
-    );
 
     // New EPNP solver that can handle more points
     static std::vector<Solution> SolveEPNP(
         const std::vector<glm::vec3>& points3D,
         const std::vector<glm::vec2>& points2D,
-        float focalLength,
-        float aspectRatio
+        float fov
     );
 
     // Make ProjectPoint public so it can be used for validation
@@ -36,8 +28,7 @@ public:
         const glm::vec3& point3D,
         const glm::vec3& cameraPosition,
         const glm::quat& cameraRotation,
-        float focalLength,
-        float aspectRatio
+        float fov
     );
 
 private:
@@ -47,8 +38,7 @@ private:
         const glm::quat& rotation,
         const std::vector<glm::vec3>& points3D,
         const std::vector<glm::vec2>& points2D,
-        float focalLength,
-        float aspectRatio
+        float fov
     );
 
     // Helper function to convert OpenCV rotation matrix to GLM quaternion
