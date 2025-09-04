@@ -367,7 +367,7 @@ int main(){
 
     // resources
     Shader shader("res/shaders/basic.shader");
-    Dem terrain("res/dems/square_height_map.jpeg");
+    Dem terrain("res/dems/iceland_heightmap.png");
 
     // cube setup
     float cubeV[] = { /* 36*3 positions as before */
@@ -624,9 +624,6 @@ void processInput(GLFWwindow* win){
     static bool calculateOk = true;
     if (glfwGetKey(win, GLFW_KEY_C) == GLFW_PRESS && calculateOk) {
         if (pickedPoints.size() >= 4) {
-            // std::cout << "\n" << std::string(80, '=') << std::endl;
-            // std::cout << "                    CAMERA POSE ESTIMATION" << std::endl;
-            // std::cout << std::string(80, '=') << std::endl;
             
             // Prepare data for EPNP solver
             std::vector<glm::vec3> points3D;
@@ -651,7 +648,7 @@ void processInput(GLFWwindow* win){
                 // Convert quaternion to camera orientation
                 glm::mat4 rotationMatrix = glm::mat4_cast(solution.rotation);
                 
-                camera_calculated.m_Orientation = glm::normalize(glm::vec3(-rotationMatrix[0][2], -rotationMatrix[1][2], -rotationMatrix[2][2]));;
+                camera_calculated.m_Orientation = glm::normalize(glm::vec3(-rotationMatrix[0][2], -rotationMatrix[1][2], -rotationMatrix[2][2]));
                 
                 // Calculate yaw and pitch from the forward vector
                 camera_calculated.pitch = glm::degrees(asin(camera_calculated.m_Orientation.y));
