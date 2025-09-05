@@ -7,23 +7,46 @@
 #include <opencv2/core.hpp>
 #include <opencv2/calib3d.hpp>
 
+/**
+ * @brief P3P (Perspective-n-Point) solver for camera pose estimation
+ * 
+ * This class provides functionality to solve the camera pose estimation problem
+ * using the EPNP (Efficient Perspective-n-Point) algorithm via OpenCV.
+ */
 class P3PSolver {
 public:
+    /**
+     * @brief Structure representing a camera pose solution
+     */
     struct Solution {
-        glm::vec3 position;
-        glm::quat rotation;
-        float error;
+        glm::vec3 position;  ///< Camera position in world coordinates
+        glm::quat rotation;  ///< Camera rotation as quaternion
+        float error;         ///< Reprojection error of the solution
     };
 
-
-    // New EPNP solver that can handle more points
+    /**
+     * @brief Solve camera pose using EPNP algorithm
+     * 
+     * @param points3D Vector of 3D points in world coordinates
+     * @param points2D Vector of corresponding 2D points in image coordinates
+     * @param fov Camera field of view in radians
+     * @return Vector of solutions (typically one solution for EPNP)
+     */
     static std::vector<Solution> SolveEPNP(
         const std::vector<glm::vec3>& points3D,
         const std::vector<glm::vec2>& points2D,
         float fov
     );
 
-    // Make ProjectPoint public so it can be used for validation
+    /**
+     * @brief Project a 3D point to 2D image coordinates
+     * 
+     * @param point3D 3D point in world coordinates
+     * @param cameraPosition Camera position in world coordinates
+     * @param cameraRotation Camera rotation as quaternion
+     * @param fov Camera field of view in radians
+     * @return 2D point in image coordinates
+     */
     static glm::vec2 ProjectPoint(
         const glm::vec3& point3D,
         const glm::vec3& cameraPosition,
@@ -32,7 +55,9 @@ public:
     );
 
 private:
-    // Helper functions for P3P solution
+    /**
+     * @brief Compute reprojection error for a camera pose solution
+     */
     static float ComputeError(
         const glm::vec3& position,
         const glm::quat& rotation,
@@ -41,10 +66,18 @@ private:
         float fov
     );
 
-    // Helper function to convert OpenCV rotation matrix to GLM quaternion
+    /**
+     * @brief Convert OpenCV rotation matrix to GLM quaternion
+     */
     static glm::quat OpenCVToGLMQuat(const cv::Mat& rotationMatrix);
     
-    // Helper function to convert GLM vectors to OpenCV format
+    /**
+     * @brief Convert GLM 3D points to OpenCV matrix format
+     */
     static cv::Mat GLMVec3ToOpenCV(const std::vector<glm::vec3>& points3D);
+    
+    /**
+     * @brief Convert GLM 2D points to OpenCV matrix format
+     */
     static cv::Mat GLMVec2ToOpenCV(const std::vector<glm::vec2>& points2D);
 }; 
