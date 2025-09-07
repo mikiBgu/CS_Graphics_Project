@@ -8,7 +8,7 @@ ifeq ($(OS),Windows_NT) # Windows
     LDFLAGS = -lglfw3dll -lopengl32
 #   Added flags for OPENCV integration
     CLIBS += -L/mingw64/lib
-    LDFLAGS += -lopencv_core -lopencv_calib3d
+    LDFLAGS += -lopencv_core -lopencv_calib3d -lopencv_features2d -lopencv_imgproc -lopencv_flann
     all: copy_lib_w copy_res_w build
 else
     UNAME_S := $(shell uname -s)

@@ -2,122 +2,149 @@
 #include "VertexBufferLayout.h"
 #include <stb/stb_image.h>
 #include <iostream>
+#include <algorithm>
 #include <glm/glm.hpp>
 
-Dem::Dem(const std::string &DemPath, int textureSize){
+// ============================================================================
+// CONSTANTS
+// ============================================================================
+namespace {
+    constexpr int RESOLUTION_FACTOR = 8;       // Vertex decimation factor
+    constexpr float HEIGHT_SCALE = 128.0f / 256.0f;  // Height scaling factor
+    constexpr float HEIGHT_OFFSET = 32.0f;     // Height offset
+    constexpr float TERRAIN_SIZE = 2048.0f;    // Total terrain size
+    constexpr float TERRAIN_HALF_SIZE = 1024.0f; // Half terrain size
+}
+
+// ============================================================================
+// CONSTRUCTOR
+// ============================================================================
+Dem::Dem(const std::string& demPath, int textureSize) {
+    // Load height map image
     stbi_set_flip_vertically_on_load(true);
-    unsigned char *data = stbi_load(DemPath.c_str(), &width, &height, &nrChannels, 0);
+    unsigned char* data = stbi_load(demPath.c_str(), &width, &height, &nrChannels, 0);
+    
     if (!data) {
-        std::cerr << "Failed to load height map: " << DemPath << std::endl;
+        std::cerr << "Failed to load height map: " << demPath << std::endl;
         return;
     }
     
-    int rez = 8;
-    std::cout << "Using resolution factor rez = " << rez << std::endl;
-    std::cout << "Loaded heightmap of size " << height << " x " << width << std::endl;
+    std::cout << "Using resolution factor: " << RESOLUTION_FACTOR << std::endl;
+    std::cout << "Loaded heightmap of size: " << height << " x " << width << std::endl;
     
+    // Clear mesh data
     vertices.clear();
     indices.clear();
     
-    float yScale = 128.0f / 256.0f;
-    float yShift = 32.0f;
-    
-    // Generate vertices on a regular grid, ensuring we include the boundary
-    int vertexRows = (height - 1) / rez + 1;
-    int vertexCols = (width - 1) / rez + 1;
-    
-    // Calculate grid dimensions first
-    vertexRows = (height - 1) / rez + 1;
-    vertexCols = (width - 1) / rez + 1;
+    // Calculate grid dimensions
+    int vertexRows = (height - 1) / RESOLUTION_FACTOR + 1;
+    int vertexCols = (width - 1) / RESOLUTION_FACTOR + 1;
     
     // Generate vertices with proper bounds checking
-    for (int vi = 0; vi < vertexRows; vi++) {
-        for (int vj = 0; vj < vertexCols; vj++) {
+    for (int vertexRow = 0; vertexRow < vertexRows; ++vertexRow) {
+        for (int vertexCol = 0; vertexCol < vertexCols; ++vertexCol) {
             // Calculate actual pixel coordinates
-            int i = std::min(vi * rez, height - 1);
-            int j = std::min(vj * rez, width - 1);
+            int pixelRow = std::min(vertexRow * RESOLUTION_FACTOR, height - 1);
+            int pixelCol = std::min(vertexCol * RESOLUTION_FACTOR, width - 1);
             
-            // Get pixel data at (j, i)
-            unsigned char* pixelOffset = data + (j + width * i) * nrChannels;
-            unsigned char y = pixelOffset[0];
+            // Get height value from pixel data
+            unsigned char* pixelOffset = data + (pixelCol + width * pixelRow) * nrChannels;
+            unsigned char heightValue = pixelOffset[0];
             
-            // Use image dimensions directly to ensure square mapping
-            vertices.push_back(-1024.0f + (i * 2048.0f / 2047.0f));              // v.x: map to [-1024, +1024]
-            vertices.push_back((int)y * yScale - yShift);                         // v.y 
-            vertices.push_back(-1024.0f + (j * 2048.0f / 2047.0f));              // v.z: map to [-1024, +1024] 
+            // Convert to world coordinates
+            float worldX = -TERRAIN_HALF_SIZE + (pixelRow * TERRAIN_SIZE / (TERRAIN_SIZE - 1.0f));
+            float worldY = static_cast<float>(heightValue) * HEIGHT_SCALE - HEIGHT_OFFSET;
+            float worldZ = -TERRAIN_HALF_SIZE + (pixelCol * TERRAIN_SIZE / (TERRAIN_SIZE - 1.0f));
+            
+            vertices.push_back(worldX);
+            vertices.push_back(worldY);
+            vertices.push_back(worldZ);
         }
     }
     
-    std::cout << "Generated " << vertices.size() / 3 << " vertices in " << vertexRows << "x" << vertexCols << " grid" << std::endl;
-    std::cout << "First vertex: (" << vertices[0] << ", " << vertices[1] << ", " << vertices[2] << ")" << std::endl;
-    if (vertices.size() >= 6) {
-        std::cout << "Second vertex: (" << vertices[3] << ", " << vertices[4] << ", " << vertices[5] << ")" << std::endl;
-    }
+    std::cout << "Generated " << vertices.size() / 3 << " vertices in " 
+              << vertexRows << "x" << vertexCols << " grid" << std::endl;
     
-    // Generate triangle strip indices following the tutorial exactly
-    int vertexWidth = vertexCols;
-    
-    for (int i = 0; i < vertexRows - 1; i++) {       // for each row (strip)
-        for (int j = 0; j < vertexCols; j++) {      // for each column
-            for (int k = 0; k < 2; k++) {           // for each side of the strip
-                indices.push_back(j + vertexWidth * (i + k));
-            }
+    // Generate triangle strip indices
+    for (int row = 0; row < vertexRows - 1; ++row) {
+        for (int col = 0; col < vertexCols; ++col) {
+            // Add two vertices per column to create triangle strip
+            indices.push_back(col + vertexCols * row);        // Current row
+            indices.push_back(col + vertexCols * (row + 1));  // Next row
         }
     }
     
     std::cout << "Generated " << indices.size() << " indices for triangle strips" << std::endl;
     
-    // Calculate rendering parameters as in tutorial
+    // Calculate rendering parameters
     numStrips = vertexRows - 1;
     numTrisPerStrip = vertexCols * 2;
     
+    // Clean up image data
     stbi_image_free(data);
     
     // Create OpenGL objects
-    vbo = new VertexBuffer(&vertices[0], vertices.size() * sizeof(float));
-    ebo = new IndexBuffer(&indices[0], indices.size() * sizeof(unsigned int));
+    vbo = new VertexBuffer(vertices.data(), vertices.size() * sizeof(float));
+    ebo = new IndexBuffer(indices.data(), indices.size() * sizeof(unsigned int));
     
+    // Setup vertex array object
     vao.Bind();
     vbo->Bind();
     ebo->Bind();
     
     VertexBufferLayout layout;
-    layout.Push<float>(3);
+    layout.Push<float>(3);  // Position: x, y, z
     vao.AddBuffer(*vbo, layout);
     
+    // Unbind all objects
     vao.Unbind();
     vbo->Unbind();
     ebo->Unbind();
 }
 
+// ============================================================================
+// DESTRUCTOR
+// ============================================================================
 Dem::~Dem() {
     delete vbo;
     delete ebo;
 }
 
-void Dem::Draw(Shader &shader) const {
+// ============================================================================
+// RENDERING
+// ============================================================================
+void Dem::Draw(Shader& shader) const {
     shader.Bind();
     vao.Bind();
     ebo->Bind();
     
+    // Set polygon mode based on wireframe setting
     if (wireframeMode) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     } else {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
     
-    // Render triangle strips as in the tutorial
-    for (unsigned strip = 0; strip < numStrips; strip++) {
-        glDrawElements(GL_TRIANGLE_STRIP,          // primitive type
-                      numTrisPerStrip,             // number of vertices per strip
-                      GL_UNSIGNED_INT,             // index data type
-                      (void*)(sizeof(unsigned int) * numTrisPerStrip * strip)); // offset
+    // Render triangle strips
+    for (unsigned int strip = 0; strip < numStrips; ++strip) {
+        const void* offset = reinterpret_cast<void*>(
+            sizeof(unsigned int) * numTrisPerStrip * strip
+        );
+        
+        glDrawElements(
+            GL_TRIANGLE_STRIP,      // Primitive type
+            numTrisPerStrip,        // Number of vertices per strip
+            GL_UNSIGNED_INT,        // Index data type
+            offset                  // Offset into index buffer
+        );
     }
     
+    // Reset polygon mode if it was changed
     if (wireframeMode) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
     
+    // Unbind objects
     vao.Unbind();
     shader.Unbind();
 }
