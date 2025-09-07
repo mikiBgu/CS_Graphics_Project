@@ -114,15 +114,15 @@ void InputHandler::processInput(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_K) == GLFW_RELEASE) kPressed = false;
 
     // --- Part D: generate automatic dataset ---
-    static bool gPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS && !gPressed) {
-        if (g_appState.feature2d.enabled) {
-            g_appState.feature2d.requestGenerateDataset = true;
-            std::cout << "[AutoDataset] Dataset generation requested" << std::endl;
-        }
-        gPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_G) == GLFW_RELEASE) gPressed = false;
+    // static bool gPressed = false;
+    // if (glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS && !gPressed) {
+    //     if (g_appState.feature2d.enabled) {
+    //         g_appState.feature2d.requestGenerateDataset = true;
+    //         std::cout << "[AutoDataset] Dataset generation requested" << std::endl;
+    //     }
+    //     gPressed = true;
+    // }
+    // if (glfwGetKey(window, GLFW_KEY_G) == GLFW_RELEASE) gPressed = false;
 
     // Add position when B is pressed in recording mode
     static bool bPressed = false;

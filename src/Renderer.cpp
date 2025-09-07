@@ -1,10 +1,5 @@
 #include "Renderer.h"
-#include "ApplicationState.h"
-#include "MeshManager.h"
-#include <iostream>
-#include <vector>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/quaternion.hpp>
+
 
 // External static mesh cache
 extern StaticMeshCache g_meshCache;
@@ -226,10 +221,28 @@ void Renderer::drawPickedPoints(Shader& shader, const glm::mat4& mvp) {
 }
 
 void Renderer::drawCameraArrows(Shader& shader, const glm::mat4& mvp) {
-    // Draw real camera arrow (red) using cached arrow mesh
     glBindVertexArray(g_meshCache.arrow.vao);
     shader.Bind();
     shader.SetUniform1i("mode", 1);
+    
+    // Draw recorded camera arrows (semi-transparent red)
+    for (size_t i = 0; i < g_appState.cameraPositions.size(); ++i) {
+        const CameraPosition& pos = g_appState.cameraPositions[i];
+        
+        // Make current recorded position slightly brighter than others
+        if (g_appState.playbackMode && i == g_appState.currentPositionIndex) {
+            shader.SetUniform4f("u_Color", glm::vec4(1.0f, 0.0f, 0.0f, 0.9f));  // Brighter semi-transparent red
+        } else {
+            shader.SetUniform4f("u_Color", glm::vec4(1.0f, 0.0f, 0.0f, 0.6f));  // Semi-transparent red
+        }
+        
+        glm::mat4 modelRecorded = glm::translate(glm::mat4(1.0f), pos.position);
+        modelRecorded = modelRecorded * glm::mat4(glm::quatLookAt(pos.orientation, glm::vec3(0.0f, 1.0f, 0.0f)));
+        shader.SetUniformMat4f("u_MVP", mvp * modelRecorded);
+        glDrawElements(GL_TRIANGLES, g_meshCache.arrow.indexCount, GL_UNSIGNED_INT, 0);
+    }
+    
+    // Draw current real camera arrow (solid red)
     shader.SetUniform4f("u_Color", glm::vec4(1.0f, 0.0f, 0.0f, 1.0f));
     
     glm::mat4 modelReal = glm::translate(glm::mat4(1.0f), g_appState.camera_view.m_Position);

@@ -50,7 +50,7 @@ glm::vec3 Feature2DManager::readWorldPosFromPicking(int u, int vBottomLeft) {
     );
 }
 
-void Feature2DManager::buildCameraFromSolutionAndPush(const P3PSolver::Solution& solution) {
+void Feature2DManager::buildCameraFromSolutionAndPush(const EPNPSolver::Solution& solution) {
     // Same recipe as calculateCameraPose() creates a Camera from pose (position + quaternion)
     Camera cam(Constants::DEFAULT_VIEW_POSITION, Constants::DEFAULT_UP_VECTOR,
                Constants::DEFAULT_YAW, Constants::DEFAULT_PITCH);
@@ -68,24 +68,16 @@ void Feature2DManager::buildCameraFromSolutionAndPush(const P3PSolver::Solution&
 }
 
 void Feature2DManager::indexCurrentView(Shader& /*shader*/, const Dem& /*terrain*/) {
-    //std::cout << "[Feature2D] Starting indexing process..." << std::endl;
     
     // 1) Capture right viewport
     cv::Mat img = captureRightViewportBGR();
-    //std::cout << "[Feature2D] Captured image: " << img.cols << "x" << img.rows << std::endl;
 
     // 2) Detect and describe features using global SIFT detector
     FeatureKeyframe kf;
     g_siftDetector->detectAndCompute(img, cv::noArray(), kf.keypoints, kf.descriptors);
-    //std::cout << "[Feature2D] Detected " << kf.keypoints.size() << " keypoints" << std::endl;
     
-    // Previous ORB implementation (binary descriptors)
-    // static cv::Ptr<cv::ORB> orb = cv::ORB::create(2000);
-    // FeatureKeyframe kf;
-    // orb->detectAndCompute(img, cv::noArray(), kf.keypoints, kf.descriptors);
 
     if (kf.keypoints.size() < 8 || kf.descriptors.empty()) {
-        //std::cout << "[Feature2D] Not enough features to index (" << kf.keypoints.size() << ")" << std::endl;
         return;
     }
 
@@ -118,11 +110,6 @@ void Feature2DManager::matchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/)
     cv::Mat qDesc;
     g_siftDetector->detectAndCompute(img, cv::noArray(), qKpts, qDesc);
     
-    // Previous ORB implementation (binary descriptors) with BruteForce matcher
-    // static cv::Ptr<cv::ORB> orb = cv::ORB::create(2000);
-    // std::vector<cv::KeyPoint> qKpts;
-    // cv::Mat qDesc;
-    // orb->detectAndCompute(img, cv::noArray(), qKpts, qDesc);
     
     if (qKpts.size() < 8 || qDesc.empty()) {
         std::cout << "[Feature2D] Not enough features in current view (" << qKpts.size() << ")" << std::endl;
@@ -136,7 +123,7 @@ void Feature2DManager::matchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/)
     std::vector<glm::vec3> bestPts3D;
     std::vector<glm::vec2> bestPts2D;
     float bestError = std::numeric_limits<float>::infinity();
-    P3PSolver::Solution bestSol{};
+    EPNPSolver::Solution bestSol{};
 
     for (size_t r = 0; r < g_appState.feature2d.db.size(); ++r) {
         const FeatureKeyframe& ref = g_appState.feature2d.db[r];
@@ -191,7 +178,7 @@ void Feature2DManager::matchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/)
 
         // EPnP (same intrinsics convention as your solver: viewport width=640, height=720)
         float fovRadians = glm::radians(g_appState.camera_view.Zoom);
-        auto sols = P3PSolver::SolveEPNP(pts3D, pts2D, fovRadians);
+        auto sols = EPNPSolver::SolveEPNP(pts3D, pts2D, fovRadians);
         if (sols.empty()) continue;
 
         // pick first (your solver returns one) and use its reprojection error
@@ -227,97 +214,97 @@ void Feature2DManager::matchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/)
                 << ", rmsErr=" << rms << " px)" << std::endl;
 }
 
-void Feature2DManager::generateAutomaticDataset(Shader& shader, const Dem& terrain) {
-    std::cout << "[AutoDataset] Starting comprehensive dataset generation..." << std::endl;
+// void Feature2DManager::generateAutomaticDataset(Shader& shader, const Dem& terrain) {
+//     std::cout << "[AutoDataset] Starting comprehensive dataset generation..." << std::endl;
     
-    // Clear existing database first
-    clearDatabase();
+//     // Clear existing database first
+//     clearDatabase();
     
-    // Save current camera state
-    Camera originalCamera = g_appState.camera_view;
+//     // Save current camera state
+//     Camera originalCamera = g_appState.camera_view;
     
-    // Grid traversal parameters
-    const float TERRAIN_MIN = -1024.0f;    // Terrain bounds
-    const float TERRAIN_MAX = 1024.0f;
-    const float XZ_STEP = 200.0f;          // Step size for X and Z (every 200 units)
-    const float Y_MIN = 200.0f;            // Minimum height
-    const float Y_MAX = 1000.0f;           // Maximum height  
-    const float Y_STEP = 200.0f;           // Height step (every 200 units)
+//     // Grid traversal parameters
+//     const float TERRAIN_MIN = -1024.0f;    // Terrain bounds
+//     const float TERRAIN_MAX = 1024.0f;
+//     const float XZ_STEP = 200.0f;          // Step size for X and Z (every 200 units)
+//     const float Y_MIN = 200.0f;            // Minimum height
+//     const float Y_MAX = 1000.0f;           // Maximum height  
+//     const float Y_STEP = 200.0f;           // Height step (every 200 units)
     
-    // Calculate total number of positions for progress reporting
-    int xSteps = static_cast<int>((TERRAIN_MAX - TERRAIN_MIN) / XZ_STEP) + 1;
-    int zSteps = static_cast<int>((TERRAIN_MAX - TERRAIN_MIN) / XZ_STEP) + 1;
-    int ySteps = static_cast<int>((Y_MAX - Y_MIN) / Y_STEP) + 1;
-    int totalPositions = xSteps * zSteps * ySteps;
-    int currentPosition = 0;
+//     // Calculate total number of positions for progress reporting
+//     int xSteps = static_cast<int>((TERRAIN_MAX - TERRAIN_MIN) / XZ_STEP) + 1;
+//     int zSteps = static_cast<int>((TERRAIN_MAX - TERRAIN_MIN) / XZ_STEP) + 1;
+//     int ySteps = static_cast<int>((Y_MAX - Y_MIN) / Y_STEP) + 1;
+//     int totalPositions = xSteps * zSteps * ySteps;
+//     int currentPosition = 0;
     
-    std::cout << "[AutoDataset] Will generate " << totalPositions << " views across " 
-              << xSteps << "x" << zSteps << " grid at " << ySteps << " height levels" << std::endl;
+//     std::cout << "[AutoDataset] Will generate " << totalPositions << " views across " 
+//               << xSteps << "x" << zSteps << " grid at " << ySteps << " height levels" << std::endl;
     
-    // Traverse the grid
-    for (float y = Y_MIN; y <= Y_MAX; y += Y_STEP) {
-        for (float x = TERRAIN_MIN; x <= TERRAIN_MAX; x += XZ_STEP) {
-            for (float z = TERRAIN_MIN; z <= TERRAIN_MAX; z += XZ_STEP) {
-                currentPosition++;
+//     // Traverse the grid
+//     for (float y = Y_MIN; y <= Y_MAX; y += Y_STEP) {
+//         for (float x = TERRAIN_MIN; x <= TERRAIN_MAX; x += XZ_STEP) {
+//             for (float z = TERRAIN_MIN; z <= TERRAIN_MAX; z += XZ_STEP) {
+//                 currentPosition++;
                 
-                // Progress reporting every 10 positions
-                if (currentPosition % 10 == 0 || currentPosition == totalPositions) {
-                    std::cout << "[AutoDataset] Progress: " << currentPosition << "/" << totalPositions 
-                              << " (" << (currentPosition * 100 / totalPositions) << "%)" << std::endl;
-                }
+//                 // Progress reporting every 10 positions
+//                 if (currentPosition % 10 == 0 || currentPosition == totalPositions) {
+//                     std::cout << "[AutoDataset] Progress: " << currentPosition << "/" << totalPositions 
+//                               << " (" << (currentPosition * 100 / totalPositions) << "%)" << std::endl;
+//                 }
                 
-                // Set camera position
-                g_appState.camera_view.m_Position = glm::vec3(x, y, z);
+//                 // Set camera position
+//                 g_appState.camera_view.m_Position = glm::vec3(x, y, z);
                 
-                // Generate multiple orientations at each position for better coverage
-                float yawAngles[] = {0.0f, 90.0f, 180.0f, 270.0f};  // 4 cardinal directions
-                float pitchAngles[] = {-30.0f, -10.0f, 10.0f};      // 3 pitch angles
+//                 // Generate multiple orientations at each position for better coverage
+//                 float yawAngles[] = {0.0f, 90.0f, 180.0f, 270.0f};  // 4 cardinal directions
+//                 float pitchAngles[] = {-30.0f, -10.0f, 10.0f};      // 3 pitch angles
                 
-                for (float yaw : yawAngles) {
-                    for (float pitch : pitchAngles) {
-                        // Set camera orientation
-                        g_appState.camera_view.yaw = yaw;
-                        g_appState.camera_view.pitch = pitch;
-                        g_appState.camera_view.UpdateView();
+//                 for (float yaw : yawAngles) {
+//                     for (float pitch : pitchAngles) {
+//                         // Set camera orientation
+//                         g_appState.camera_view.yaw = yaw;
+//                         g_appState.camera_view.pitch = pitch;
+//                         g_appState.camera_view.UpdateView();
                         
-                        // Force a render to update the framebuffer
-                        glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
-                        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+//                         // Force a render to update the framebuffer
+//                         glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+//                         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
                         
-                        // Render right viewport (this is what gets captured)
-                        glViewport(Constants::SCREEN_WIDTH / 2, 0, Constants::SCREEN_WIDTH / 2, Constants::SCREEN_HEIGHT);
-                        shader.Bind();
+//                         // Render right viewport (this is what gets captured)
+//                         glViewport(Constants::SCREEN_WIDTH / 2, 0, Constants::SCREEN_WIDTH / 2, Constants::SCREEN_HEIGHT);
+//                         shader.Bind();
                         
-                        glm::mat4 projR = glm::perspective(
-                            glm::radians(g_appState.camera_view.Zoom), 
-                            Constants::VIEWPORT_ASPECT_RATIO, 
-                            Constants::CAMERA_NEAR_PLANE, 
-                            Constants::CAMERA_FAR_PLANE
-                        );
-                        glm::mat4 viewR = g_appState.camera_view.GetViewMatrix();
-                        shader.SetUniformMat4f("u_MVP", projR * viewR);
-                        shader.SetUniform1i("mode", 0);  // Normal terrain mode
-                        terrain.Draw(shader);
+//                         glm::mat4 projR = glm::perspective(
+//                             glm::radians(g_appState.camera_view.Zoom), 
+//                             Constants::VIEWPORT_ASPECT_RATIO, 
+//                             Constants::CAMERA_NEAR_PLANE, 
+//                             Constants::CAMERA_FAR_PLANE
+//                         );
+//                         glm::mat4 viewR = g_appState.camera_view.GetViewMatrix();
+//                         shader.SetUniformMat4f("u_MVP", projR * viewR);
+//                         shader.SetUniform1i("mode", 0);  // Normal terrain mode
+//                         terrain.Draw(shader);
                         
-                        // Render color picking pass (needed for 3D mapping)
-                        Renderer::renderColorPickingPass(shader, terrain);
+//                         // Render color picking pass (needed for 3D mapping)
+//                         Renderer::renderColorPickingPass(shader, terrain);
                         
-                        // Index this view (same as pressing 'I')
-                        indexCurrentView(shader, terrain);
+//                         // Index this view (same as pressing 'I')
+//                         indexCurrentView(shader, terrain);
                         
-                        // Small delay to ensure rendering is complete
-                        glFinish();
-                    }
-                }
-            }
-        }
-    }
+//                         // Small delay to ensure rendering is complete
+//                         glFinish();
+//                     }
+//                 }
+//             }
+//         }
+//     }
     
-    // Restore original camera state
-    g_appState.camera_view = originalCamera;
+//     // Restore original camera state
+//     g_appState.camera_view = originalCamera;
     
-    std::cout << "[AutoDataset] Comprehensive dataset generation complete!" << std::endl;
-    std::cout << "[AutoDataset] Generated " << g_appState.feature2d.db.size() << " reference views from " 
-              << totalPositions << " positions with multiple orientations." << std::endl;
-    std::cout << "[AutoDataset] You can now move around and press 'B' while recording to test feature matching." << std::endl;
-}
+//     std::cout << "[AutoDataset] Comprehensive dataset generation complete!" << std::endl;
+//     std::cout << "[AutoDataset] Generated " << g_appState.feature2d.db.size() << " reference views from " 
+//               << totalPositions << " positions with multiple orientations." << std::endl;
+//     std::cout << "[AutoDataset] You can now move around and press 'B' while recording to test feature matching." << std::endl;
+// }
