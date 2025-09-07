@@ -7,6 +7,11 @@
 #include "VertexBuffer.h"
 #include "IndexBuffer.h"
 #include "Shader.h"
+#include "VertexBufferLayout.h"
+#include <stb/stb_image.h>
+#include <iostream>
+#include <algorithm>
+#include <glm/glm.hpp>
 
 /**
  * @brief Digital Elevation Model (DEM) terrain renderer
