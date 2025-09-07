@@ -1,12 +1,13 @@
 #include "EPNPSolver.h"
+#include "Constants.h"  // For Constants namespace
 
 
 // ============================================================================
 // CONSTANTS
 // ============================================================================
 namespace {
-    constexpr float VIEWPORT_WIDTH = 640.0f;   // Half of 1280
-    constexpr float VIEWPORT_HEIGHT = 720.0f;
+    constexpr float VIEWPORT_WIDTH = Constants::SCREEN_WIDTH/2;   // Half of 1280
+    constexpr float VIEWPORT_HEIGHT = Constants::SCREEN_HEIGHT;
 }
 
 

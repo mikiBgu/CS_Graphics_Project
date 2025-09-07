@@ -1,12 +1,5 @@
 #include "InputHandler.h"
-#include "ApplicationState.h"
-#include <glm/glm.hpp>
-#include <iostream>
-#include <cmath>
 
-#include "RecordingManager.h"
-#include "CameraController.h"
-#include "Feature2DManager.h"
 
 // ============================================================================
 // INPUT PROCESSING FUNCTIONS

@@ -5,6 +5,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <vector>
 #include <GLFW/glfw3.h>
+#include "Constants.h"
 
 // Camera movement directions
 enum Camera_Movement {
@@ -65,7 +66,7 @@ public:
            float initialPitch = 0.0f) 
         : m_Position(position), m_Up(up), yaw(initialYaw), pitch(initialPitch),
           m_KeySensitivity(2.5f * 100.0f), m_MouseSensitivity(0.1f), m_ScrollSensitivity(2.0f), Zoom(45.0f),
-          m_Width(1280/2), m_Height(720)
+          m_Width(Constants::SCREEN_WIDTH/2), m_Height(Constants::SCREEN_HEIGHT)
     {
         // Initialize orientation vector
         glm::vec3 front;

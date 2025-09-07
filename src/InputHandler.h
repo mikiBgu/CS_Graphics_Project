@@ -2,6 +2,14 @@
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include "ApplicationState.h"
+#include <glm/glm.hpp>
+#include <iostream>
+#include <cmath>
+
+#include "RecordingManager.h"
+#include "CameraController.h"
+#include "Feature2DManager.h"
 
 // ============================================================================
 // INPUT HANDLER

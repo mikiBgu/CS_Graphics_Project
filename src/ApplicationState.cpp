@@ -1,4 +1,5 @@
 #include "ApplicationState.h"
+#include "Camera.h"  // Now include Camera.h in the implementation file
 
 // ============================================================================
 // GLOBAL APPLICATION STATE

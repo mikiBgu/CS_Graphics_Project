@@ -49,7 +49,7 @@ bool Application::initializeWindow() {
         Constants::SCREEN_WIDTH, 
         Constants::SCREEN_HEIGHT, 
         "DEM Navigation", 
-        nullptr, 
+        glfwGetPrimaryMonitor(), 
         nullptr
     );
     
@@ -65,6 +65,7 @@ bool Application::initializeWindow() {
     InputHandler::setupCallbacks(m_window);
     CameraController::setupMouseCallback(m_window);
     glfwSetInputMode(m_window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+
     
     return true;
 }

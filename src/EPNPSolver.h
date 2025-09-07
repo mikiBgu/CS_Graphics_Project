@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <iostream>
 #include <iomanip>
+#include <ApplicationState.h>
 
 /**
  * @brief P3P (Perspective-n-Point) solver for camera pose estimation
