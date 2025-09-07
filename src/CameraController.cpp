@@ -1,12 +1,5 @@
 #include "CameraController.h"
-#include "ApplicationState.h"
-#include "P3PSolver.h"
-#include <glad/glad.h>
-#include <GLFW/glfw3.h>
-#include <iostream>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <cmath>
+
 
 void CameraController::calculateCameraPose() {
     if (g_appState.pickedPoints.size() < 4) {
@@ -28,7 +21,7 @@ void CameraController::calculateCameraPose() {
     float fov = glm::radians(g_appState.camera_view.Zoom);
     
     // Solve using EPNP
-    auto solutions = P3PSolver::SolveEPNP(points3D, points2D, fov);
+    auto solutions = EPNPSolver::SolveEPNP(points3D, points2D, fov);
     
     if (!solutions.empty()) {
         const auto& solution = solutions[0];

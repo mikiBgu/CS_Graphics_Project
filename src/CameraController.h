@@ -1,5 +1,14 @@
 #pragma once
 
+#include "ApplicationState.h"
+#include "EPNPSolver.h"
+#include <glad/glad.h>
+#include <GLFW/glfw3.h>
+#include <iostream>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <cmath>
+
 // Forward declaration
 struct GLFWwindow;
 

@@ -6,6 +6,12 @@
 #include <vector>
 #include <opencv2/core.hpp>
 #include <opencv2/calib3d.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtx/quaternion.hpp>
+#include <cmath>
+#include <algorithm>
+#include <iostream>
+#include <iomanip>
 
 /**
  * @brief P3P (Perspective-n-Point) solver for camera pose estimation
@@ -13,7 +19,7 @@
  * This class provides functionality to solve the camera pose estimation problem
  * using the EPNP (Efficient Perspective-n-Point) algorithm via OpenCV.
  */
-class P3PSolver {
+class EPNPSolver {
 public:
     /**
      * @brief Structure representing a camera pose solution

@@ -1,12 +1,4 @@
 #include "Application.h"
-#include "ApplicationState.h"
-#include "InputHandler.h"
-#include "Renderer.h"
-#include "MeshManager.h"
-#include "CameraController.h"
-#include "RecordingManager.h"
-#include "Feature2DManager.h"
-#include <iostream>
 
 // Global mesh cache
 StaticMeshCache g_meshCache;

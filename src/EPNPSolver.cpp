@@ -1,10 +1,5 @@
-#include "P3PSolver.h"
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtx/quaternion.hpp>
-#include <cmath>
-#include <algorithm>
-#include <iostream>
-#include <iomanip>
+#include "EPNPSolver.h"
+
 
 // ============================================================================
 // CONSTANTS
@@ -19,7 +14,7 @@ namespace {
 // ============================================================================
 // PUBLIC METHODS
 // ============================================================================
-std::vector<P3PSolver::Solution> P3PSolver::SolveEPNP(
+std::vector<EPNPSolver::Solution> EPNPSolver::SolveEPNP(
     const std::vector<glm::vec3>& points3D,
     const std::vector<glm::vec2>& points2D,
     float fov
@@ -117,7 +112,7 @@ std::vector<P3PSolver::Solution> P3PSolver::SolveEPNP(
 // ============================================================================
 // PRIVATE METHODS
 // ============================================================================
-float P3PSolver::ComputeError(
+float EPNPSolver::ComputeError(
     const glm::vec3& position,
     const glm::quat& rotation,
     const std::vector<glm::vec3>& points3D, 
@@ -147,7 +142,7 @@ float P3PSolver::ComputeError(
     return totalError / static_cast<float>(points3D.size());
 }
 
-glm::vec2 P3PSolver::ProjectPoint(
+glm::vec2 EPNPSolver::ProjectPoint(
     const glm::vec3& point3D,
     const glm::vec3& cameraPosition,
     const glm::quat& cameraRotation,
@@ -179,7 +174,7 @@ glm::vec2 P3PSolver::ProjectPoint(
 // ============================================================================
 // HELPER FUNCTIONS
 // ============================================================================
-glm::quat P3PSolver::OpenCVToGLMQuat(const cv::Mat& rotationMatrix) {
+glm::quat EPNPSolver::OpenCVToGLMQuat(const cv::Mat& rotationMatrix) {
     // Convert OpenCV rotation matrix to GLM matrix
     glm::mat3 glmMatrix;
     
@@ -192,7 +187,7 @@ glm::quat P3PSolver::OpenCVToGLMQuat(const cv::Mat& rotationMatrix) {
     return glm::quat_cast(glmMatrix);
 }
 
-cv::Mat P3PSolver::GLMVec3ToOpenCV(const std::vector<glm::vec3>& points3D) {
+cv::Mat EPNPSolver::GLMVec3ToOpenCV(const std::vector<glm::vec3>& points3D) {
     cv::Mat mat(static_cast<int>(points3D.size()), 3, CV_64F);
     
     for (size_t i = 0; i < points3D.size(); ++i) {
@@ -204,7 +199,7 @@ cv::Mat P3PSolver::GLMVec3ToOpenCV(const std::vector<glm::vec3>& points3D) {
     return mat;
 }
 
-cv::Mat P3PSolver::GLMVec2ToOpenCV(const std::vector<glm::vec2>& points2D) {
+cv::Mat EPNPSolver::GLMVec2ToOpenCV(const std::vector<glm::vec2>& points2D) {
     cv::Mat mat(static_cast<int>(points2D.size()), 2, CV_64F);
     
     for (size_t i = 0; i < points2D.size(); ++i) {

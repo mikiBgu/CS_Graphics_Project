@@ -1,12 +1,5 @@
 #include "Feature2DManager.h"
-#include "ApplicationState.h"
-#include "P3PSolver.h"
-#include "Renderer.h"
-#include <iostream>
-#include <opencv2/imgproc.hpp>
-#include <opencv2/features2d.hpp>
-#include <opencv2/calib3d.hpp>
-#include <glm/gtc/matrix_transform.hpp>
+
 
 // External global variables (defined in ApplicationState.cpp)
 extern cv::Ptr<cv::SIFT> g_siftDetector;
@@ -57,7 +50,7 @@ glm::vec3 Feature2DManager::readWorldPosFromPicking(int u, int vBottomLeft) {
     );
 }
 
-void Feature2DManager::buildCameraFromSolutionAndPush(const P3PSolver::Solution& solution) {
+void Feature2DManager::buildCameraFromSolutionAndPush(const EPNPSolver::Solution& solution) {
     // Same recipe as calculateCameraPose() creates a Camera from pose (position + quaternion)
     Camera cam(Constants::DEFAULT_VIEW_POSITION, Constants::DEFAULT_UP_VECTOR,
                Constants::DEFAULT_YAW, Constants::DEFAULT_PITCH);
@@ -143,7 +136,7 @@ void Feature2DManager::matchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/)
     std::vector<glm::vec3> bestPts3D;
     std::vector<glm::vec2> bestPts2D;
     float bestError = std::numeric_limits<float>::infinity();
-    P3PSolver::Solution bestSol{};
+    EPNPSolver::Solution bestSol{};
 
     for (size_t r = 0; r < g_appState.feature2d.db.size(); ++r) {
         const FeatureKeyframe& ref = g_appState.feature2d.db[r];
@@ -198,7 +191,7 @@ void Feature2DManager::matchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/)
 
         // EPnP (same intrinsics convention as your solver: viewport width=640, height=720)
         float fovRadians = glm::radians(g_appState.camera_view.Zoom);
-        auto sols = P3PSolver::SolveEPNP(pts3D, pts2D, fovRadians);
+        auto sols = EPNPSolver::SolveEPNP(pts3D, pts2D, fovRadians);
         if (sols.empty()) continue;
 
         // pick first (your solver returns one) and use its reprojection error

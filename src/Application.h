@@ -4,6 +4,14 @@
 #include "Dem.h"
 #include "MeshManager.h"
 #include <GLFW/glfw3.h>
+#include "ApplicationState.h"
+#include "InputHandler.h"
+#include "Renderer.h"
+#include "MeshManager.h"
+#include "CameraController.h"
+#include "RecordingManager.h"
+#include "Feature2DManager.h"
+#include <iostream>
 
 class Application {
 public:

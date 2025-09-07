@@ -1,4 +1,7 @@
 #pragma once
+#include "ApplicationState.h"
+#include <iostream>
+#include <glm/gtc/matrix_transform.hpp>
 
 class RecordingManager {
 public:

@@ -1,5 +1,4 @@
 #include "ApplicationState.h"
-#include <opencv2/features2d.hpp>
 
 // ============================================================================
 // GLOBAL APPLICATION STATE
