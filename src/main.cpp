@@ -18,7 +18,6 @@
 
 #include <iostream>
 #include <vector>
-#include <limits>
 #include <iomanip>
 
 // --- add for Part D (2D feature matching) ---
@@ -40,14 +39,14 @@ namespace Constants {
     static const unsigned int SCREEN_HEIGHT = 720;
     static const float VIEWPORT_ASPECT_RATIO = static_cast<float>(SCREEN_WIDTH/2) / static_cast<float>(SCREEN_HEIGHT);
     static const float CAMERA_NEAR_PLANE = 0.1f;
-    static const float CAMERA_FAR_PLANE = 10000.0f;
+    static const float CAMERA_FAR_PLANE = 10000000.0f;
     
     // Default camera positions
     static const glm::vec3 DEFAULT_VIEW_POSITION(0.0f, 0.0f, 0.0f);
-    static const glm::vec3 DEFAULT_GLOBAL_POSITION(500.0f, 500.0f, 500.0f);
+    static const glm::vec3 DEFAULT_GLOBAL_POSITION(1024.0f, 2500.0f, 1024.0f);
     static const glm::vec3 DEFAULT_UP_VECTOR(0.0f, 1.0f, 0.0f);
-    static const float DEFAULT_YAW = -135.0f;
-    static const float DEFAULT_PITCH = -20.0f;
+    static const float DEFAULT_YAW = -160.0f;
+    static const float DEFAULT_PITCH = -60.0f;
 }
 
 // ============================================================================
@@ -74,9 +73,8 @@ struct PickedPoint {
 
 // --- Part D: 2D Feature Matching data ---
 struct FeatureKeyframe {
-    cv::Mat image;                                   // right-viewport snapshot (BGR, top-left origin)
     std::vector<cv::KeyPoint> keypoints;
-    cv::Mat descriptors;                             // ORB descriptors
+    cv::Mat descriptors;                             // SIFT descriptors
     std::vector<glm::vec3> keypointWorld;            // per-keypoint 3D world pos (via picking)
 };
 
@@ -84,6 +82,7 @@ struct Feature2DState {
     bool enabled = false;                            // toggled with 'F'
     bool requestIndexSnapshot = false;               // 'I' requests an index at end of this frame
     bool requestMatchNow = false;                    // 'B' while recording triggers matching
+    bool requestGenerateDataset = false;             // 'G' requests automatic dataset generation
     std::vector<FeatureKeyframe> db;                 // reference views
 };
 
@@ -137,6 +136,12 @@ struct ApplicationState {
     bool ctrlROk = true;
 } g_appState;
 
+// Global SIFT detector (shared between indexing and matching functions)
+static cv::Ptr<cv::SIFT> g_siftDetector = cv::SIFT::create(2000);
+
+// Global FLANN matcher for floating-point descriptors (SIFT)
+static cv::Ptr<cv::DescriptorMatcher> g_flannMatcher = cv::DescriptorMatcher::create(cv::DescriptorMatcher::FLANNBASED);
+
 // ============================================================================
 // FUNCTION DECLARATIONS
 // ============================================================================
@@ -180,6 +185,26 @@ void navigateRecordedPositions(int direction);
 // Utility
 void cleanup();
 
+// OpenGL helpers
+struct MeshBuffers {
+    GLuint vao, vbo, ebo;
+    size_t indexCount;
+};
+MeshBuffers createMeshBuffers(const std::vector<float>& vertices, const std::vector<unsigned int>& indices);
+void deleteMeshBuffers(const MeshBuffers& buffers);
+
+// Static mesh cache
+struct StaticMeshCache {
+    MeshBuffers sphere;
+    MeshBuffers arrow;
+    bool initialized = false;
+};
+void initializeStaticMeshes(StaticMeshCache& cache);
+void cleanupStaticMeshes(StaticMeshCache& cache);
+
+// Global static mesh cache
+static StaticMeshCache g_meshCache;
+
 // --- Part D: 2D feature matching (forward declarations)
 cv::Mat CaptureRightViewportBGR();
 glm::vec3 ReadWorldPosFromPicking(int u, int v);
@@ -187,6 +212,7 @@ void Feature2D_Toggle();
 void Feature2D_ClearDB();
 void Feature2D_IndexCurrentView(Shader& shader, const Dem& terrain);
 void Feature2D_MatchAndSolve(Shader& shader, const Dem& terrain);
+void GenerateAutomaticDataset(Shader& shader, const Dem& terrain);
 
 
 // ============================================================================
@@ -237,33 +263,8 @@ void createSphereMesh(std::vector<float>& vertices, std::vector<unsigned int>& i
 void drawPickedPoints(Shader& shader, const glm::mat4& mvp) {
     if (g_appState.pickedPoints.empty()) return;
     
-    // Create sphere mesh (only once)
-    static std::vector<float> sphereVertices;
-    static std::vector<unsigned int> sphereIndices;
-    static bool sphereCreated = false;
-    
-    if (!sphereCreated) {
-        createSphereMesh(sphereVertices, sphereIndices);
-        sphereCreated = true;
-    }
-    
-    // Create and bind VAO/VBO for the sphere
-    GLuint vao, vbo, ebo;
-    glGenVertexArrays(1, &vao);
-    glGenBuffers(1, &vbo);
-    glGenBuffers(1, &ebo);
-    
-    glBindVertexArray(vao);
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, sphereVertices.size() * sizeof(float), sphereVertices.data(), GL_STATIC_DRAW);
-    
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sphereIndices.size() * sizeof(unsigned int), sphereIndices.data(), GL_STATIC_DRAW);
-    
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
-    
-    // Draw each picked point
+    // Draw each picked point using cached sphere mesh
+    glBindVertexArray(g_meshCache.sphere.vao);
     shader.Bind();
     shader.SetUniform1i("mode", 1);
     
@@ -271,13 +272,8 @@ void drawPickedPoints(Shader& shader, const glm::mat4& mvp) {
         shader.SetUniform4f("u_Color", glm::vec4(point.color, 1.0f));
         glm::mat4 model = glm::translate(glm::mat4(1.0f), point.worldPosition);
         shader.SetUniformMat4f("u_MVP", mvp * model);
-        glDrawElements(GL_TRIANGLES, sphereIndices.size(), GL_UNSIGNED_INT, 0);
+        glDrawElements(GL_TRIANGLES, g_meshCache.sphere.indexCount, GL_UNSIGNED_INT, 0);
     }
-    
-    // Cleanup
-    glDeleteBuffers(1, &ebo);
-    glDeleteBuffers(1, &vbo);
-    glDeleteVertexArrays(1, &vao);
 }
 
 void mouse_button_callback(GLFWwindow* window, int button, int action, int mods) {
@@ -393,32 +389,8 @@ void createArrowMesh(std::vector<float>& vertices, std::vector<unsigned int>& in
 }
 
 void drawCameraArrows(Shader& shader, const glm::mat4& mvp) {
-    static std::vector<float> arrowVertices;
-    static std::vector<unsigned int> arrowIndices;
-    static bool arrowCreated = false;
-    
-    if (!arrowCreated) {
-        createArrowMesh(arrowVertices, arrowIndices);
-        arrowCreated = true;
-    }
-    
-    // Create and bind VAO/VBO for the arrow
-    GLuint vao, vbo, ebo;
-    glGenVertexArrays(1, &vao);
-    glGenBuffers(1, &vbo);
-    glGenBuffers(1, &ebo);
-    
-    glBindVertexArray(vao);
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, arrowVertices.size() * sizeof(float), arrowVertices.data(), GL_STATIC_DRAW);
-    
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, arrowIndices.size() * sizeof(unsigned int), arrowIndices.data(), GL_STATIC_DRAW);
-    
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
-    
-    // Draw real camera arrow (red)
+    // Draw real camera arrow (red) using cached arrow mesh
+    glBindVertexArray(g_meshCache.arrow.vao);
     shader.Bind();
     shader.SetUniform1i("mode", 1);
     shader.SetUniform4f("u_Color", glm::vec4(1.0f, 0.0f, 0.0f, 1.0f));
@@ -426,7 +398,7 @@ void drawCameraArrows(Shader& shader, const glm::mat4& mvp) {
     glm::mat4 modelReal = glm::translate(glm::mat4(1.0f), g_appState.camera_view.m_Position);
     modelReal = modelReal * glm::mat4(glm::quatLookAt(g_appState.camera_view.m_Orientation, glm::vec3(0.0f, 1.0f, 0.0f)));
     shader.SetUniformMat4f("u_MVP", mvp * modelReal);
-    glDrawElements(GL_TRIANGLES, arrowIndices.size(), GL_UNSIGNED_INT, 0);
+    glDrawElements(GL_TRIANGLES, g_meshCache.arrow.indexCount, GL_UNSIGNED_INT, 0);
     
     // Draw all calculated camera arrows (green)
     for (size_t i = 0; i < g_appState.calculated_cameras.size(); ++i) {
@@ -440,13 +412,8 @@ void drawCameraArrows(Shader& shader, const glm::mat4& mvp) {
         glm::mat4 modelCalc = glm::translate(glm::mat4(1.0f), g_appState.calculated_cameras[i].m_Position);
         modelCalc = modelCalc * glm::mat4(glm::quatLookAt(g_appState.calculated_cameras[i].m_Orientation, glm::vec3(0.0f, 1.0f, 0.0f)));
         shader.SetUniformMat4f("u_MVP", mvp * modelCalc);
-        glDrawElements(GL_TRIANGLES, arrowIndices.size(), GL_UNSIGNED_INT, 0);
+        glDrawElements(GL_TRIANGLES, g_meshCache.arrow.indexCount, GL_UNSIGNED_INT, 0);
     }
-    
-    // Cleanup
-    glDeleteBuffers(1, &ebo);
-    glDeleteBuffers(1, &vbo);
-    glDeleteVertexArrays(1, &vao);
 }
 
 // ============================================================================
@@ -498,25 +465,12 @@ int main() {
     
     initializeOpenGL();
     initializePickingFramebuffer();
+    initializeStaticMeshes(g_meshCache);
     printControls();
     
     // Load resources
     Shader shader("res/shaders/basic.shader");
-    Dem terrain("res/dems/iceland_heightmap.png");
-    
-    // Unused cube setup - keeping for compatibility
-    float cubeV[] = {
-        -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f, 0.5f, -0.5f,
-    };
-    GLuint vao, vbo;
-    glGenVertexArrays(1, &vao);
-    glGenBuffers(1, &vbo);
-    glBindVertexArray(vao);
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(cubeV), cubeV, GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
-    glBindVertexArray(0);
+    Dem terrain("res/dems/World_Elevation_Map_8_bit_(World_Height_map)_(alterative_version).png");
 
     // Main rendering loop
     while (!glfwWindowShouldClose(window)) {
@@ -554,6 +508,10 @@ int main() {
                 Feature2D_MatchAndSolve(shader, terrain);             // <-- this pushes the camera
                 g_appState.feature2d.requestMatchNow = false;
             }
+            if (g_appState.feature2d.requestGenerateDataset) {
+                GenerateAutomaticDataset(shader, terrain);            // <-- generate automatic dataset
+                g_appState.feature2d.requestGenerateDataset = false;
+            }
         }
 
         glfwSwapBuffers(window);
@@ -569,8 +527,7 @@ int main() {
     }
 
     // Cleanup
-    glDeleteVertexArrays(1, &vao);
-    glDeleteBuffers(1, &vbo);
+    cleanupStaticMeshes(g_meshCache);
     cleanup();
     glfwTerminate();
     return 0;
@@ -665,6 +622,9 @@ void processInput(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_I) == GLFW_PRESS && !iPressed) {
         if (g_appState.feature2d.enabled) {
             g_appState.feature2d.requestIndexSnapshot = true;
+            std::cout << "[Feature2D] Index snapshot requested" << std::endl;
+        } else {
+            std::cout << "[Feature2D] Feature mode not enabled. Press 'F' first." << std::endl;
         }
         iPressed = true;
     }
@@ -679,6 +639,17 @@ void processInput(GLFWwindow* window) {
         kPressed = true;
     }
     if (glfwGetKey(window, GLFW_KEY_K) == GLFW_RELEASE) kPressed = false;
+
+    // --- Part D: generate automatic dataset ---
+    static bool gPressed = false;
+    if (glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS && !gPressed) {
+        if (g_appState.feature2d.enabled) {
+            g_appState.feature2d.requestGenerateDataset = true;
+            std::cout << "[AutoDataset] Dataset generation requested" << std::endl;
+        }
+        gPressed = true;
+    }
+    if (glfwGetKey(window, GLFW_KEY_G) == GLFW_RELEASE) gPressed = false;
 
     // Add position when B is pressed in recording mode
     static bool bPressed = false;
@@ -1107,16 +1078,24 @@ static void BuildCameraFromSolutionAndPush(const P3PSolver::Solution& solution) 
 }
 
 void Feature2D_IndexCurrentView(Shader& /*shader*/, const Dem& /*terrain*/) {
+    //std::cout << "[Feature2D] Starting indexing process..." << std::endl;
+    
     // 1) Capture right viewport
     cv::Mat img = CaptureRightViewportBGR();
+    //std::cout << "[Feature2D] Captured image: " << img.cols << "x" << img.rows << std::endl;
 
-    // 2) Detect ORB and describe
-    static cv::Ptr<cv::ORB> orb = cv::ORB::create(2000);
+    // 2) Detect and describe features using global SIFT detector
     FeatureKeyframe kf;
-    orb->detectAndCompute(img, cv::noArray(), kf.keypoints, kf.descriptors);
+    g_siftDetector->detectAndCompute(img, cv::noArray(), kf.keypoints, kf.descriptors);
+    //std::cout << "[Feature2D] Detected " << kf.keypoints.size() << " keypoints" << std::endl;
+    
+    // Previous ORB implementation (binary descriptors)
+    // static cv::Ptr<cv::ORB> orb = cv::ORB::create(2000);
+    // FeatureKeyframe kf;
+    // orb->detectAndCompute(img, cv::noArray(), kf.keypoints, kf.descriptors);
 
     if (kf.keypoints.size() < 8 || kf.descriptors.empty()) {
-        std::cout << "[Feature2D] Not enough features to index (" << kf.keypoints.size() << ")" << std::endl;
+        //std::cout << "[Feature2D] Not enough features to index (" << kf.keypoints.size() << ")" << std::endl;
         return;
     }
 
@@ -1132,10 +1111,9 @@ void Feature2D_IndexCurrentView(Shader& /*shader*/, const Dem& /*terrain*/) {
         }
     }
 
-    kf.image = img;
     g_appState.feature2d.db.push_back(std::move(kf));
-    std::cout << "[Feature2D] Indexed view #" << g_appState.feature2d.db.size()
-              << " (features=" << g_appState.feature2d.db.back().keypoints.size() << ")" << std::endl;
+    //std::cout << "[Feature2D] Indexed view #" << g_appState.feature2d.db.size()
+              //<< " (features=" << g_appState.feature2d.db.back().keypoints.size() << ")" << std::endl;
 }
 
 void Feature2D_MatchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/) {
@@ -1144,19 +1122,26 @@ void Feature2D_MatchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/) {
         return;
     }
 
-    // A) Detect on current view
+    // A) Detect on current view using global SIFT detector
     cv::Mat img = CaptureRightViewportBGR();
-    static cv::Ptr<cv::ORB> orb = cv::ORB::create(2000);
     std::vector<cv::KeyPoint> qKpts;
     cv::Mat qDesc;
-    orb->detectAndCompute(img, cv::noArray(), qKpts, qDesc);
+    g_siftDetector->detectAndCompute(img, cv::noArray(), qKpts, qDesc);
+    
+    // Previous ORB implementation (binary descriptors) with BruteForce matcher
+    // static cv::Ptr<cv::ORB> orb = cv::ORB::create(2000);
+    // std::vector<cv::KeyPoint> qKpts;
+    // cv::Mat qDesc;
+    // orb->detectAndCompute(img, cv::noArray(), qKpts, qDesc);
+    
     if (qKpts.size() < 8 || qDesc.empty()) {
         std::cout << "[Feature2D] Not enough features in current view (" << qKpts.size() << ")" << std::endl;
         return;
     }
 
-    // B) For each reference keyframe: BF+ratio -> RANSAC inliers -> build 3D-2D and evaluate
-    cv::BFMatcher matcher(cv::NORM_HAMMING, false);
+    // B) For each reference keyframe: FLANN+ratio -> RANSAC inliers -> build 3D-2D and evaluate
+    // Using global FLANN matcher for SIFT floating-point descriptors
+    std::cout << "[Feature2D] Using FLANN matcher for floating-point descriptors" << std::endl;
     size_t bestRef = SIZE_MAX;
     std::vector<glm::vec3> bestPts3D;
     std::vector<glm::vec2> bestPts2D;
@@ -1167,9 +1152,9 @@ void Feature2D_MatchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/) {
         const FeatureKeyframe& ref = g_appState.feature2d.db[r];
         if (ref.descriptors.empty()) continue;
 
-        // knn + ratio test
+        // knn + ratio test using global FLANN matcher
         std::vector<std::vector<cv::DMatch>> knn;
-        matcher.knnMatch(qDesc, ref.descriptors, knn, 2);
+        g_flannMatcher->knnMatch(qDesc, ref.descriptors, knn, 2);
         std::vector<cv::DMatch> good;
         for (auto& pair : knn) {
             if (pair.size() == 2 && pair[0].distance < 0.75f * pair[1].distance) good.push_back(pair[0]);
@@ -1253,6 +1238,101 @@ void Feature2D_MatchAndSolve(Shader& /*shader*/, const Dem& /*terrain*/) {
 
 }
 
+void GenerateAutomaticDataset(Shader& shader, const Dem& terrain) {
+    std::cout << "[AutoDataset] Starting comprehensive dataset generation..." << std::endl;
+    
+    // Clear existing database first
+    Feature2D_ClearDB();
+    
+    // Save current camera state
+    Camera originalCamera = g_appState.camera_view;
+    
+    // Grid traversal parameters
+    const float TERRAIN_MIN = -1024.0f;    // Terrain bounds
+    const float TERRAIN_MAX = 1024.0f;
+    const float XZ_STEP = 200.0f;          // Step size for X and Z (every 200 units)
+    const float Y_MIN = 200.0f;            // Minimum height
+    const float Y_MAX = 1000.0f;           // Maximum height  
+    const float Y_STEP = 200.0f;           // Height step (every 200 units)
+    
+    // Calculate total number of positions for progress reporting
+    int xSteps = static_cast<int>((TERRAIN_MAX - TERRAIN_MIN) / XZ_STEP) + 1;
+    int zSteps = static_cast<int>((TERRAIN_MAX - TERRAIN_MIN) / XZ_STEP) + 1;
+    int ySteps = static_cast<int>((Y_MAX - Y_MIN) / Y_STEP) + 1;
+    int totalPositions = xSteps * zSteps * ySteps;
+    int currentPosition = 0;
+    
+    std::cout << "[AutoDataset] Will generate " << totalPositions << " views across " 
+              << xSteps << "x" << zSteps << " grid at " << ySteps << " height levels" << std::endl;
+    
+    // Traverse the grid
+    for (float y = Y_MIN; y <= Y_MAX; y += Y_STEP) {
+        for (float x = TERRAIN_MIN; x <= TERRAIN_MAX; x += XZ_STEP) {
+            for (float z = TERRAIN_MIN; z <= TERRAIN_MAX; z += XZ_STEP) {
+                currentPosition++;
+                
+                // Progress reporting every 10 positions
+                if (currentPosition % 10 == 0 || currentPosition == totalPositions) {
+                    std::cout << "[AutoDataset] Progress: " << currentPosition << "/" << totalPositions 
+                              << " (" << (currentPosition * 100 / totalPositions) << "%)" << std::endl;
+                }
+                
+                // Set camera position
+                g_appState.camera_view.m_Position = glm::vec3(x, y, z);
+                
+                // Generate multiple orientations at each position for better coverage
+                float yawAngles[] = {0.0f, 90.0f, 180.0f, 270.0f};  // 4 cardinal directions
+                float pitchAngles[] = {-30.0f, -10.0f, 10.0f};      // 3 pitch angles
+                
+                for (float yaw : yawAngles) {
+                    for (float pitch : pitchAngles) {
+                        // Set camera orientation
+                        g_appState.camera_view.yaw = yaw;
+                        g_appState.camera_view.pitch = pitch;
+                        g_appState.camera_view.UpdateView();
+                        
+                        // Force a render to update the framebuffer
+                        glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+                        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                        
+                        // Render right viewport (this is what gets captured)
+                        glViewport(Constants::SCREEN_WIDTH / 2, 0, Constants::SCREEN_WIDTH / 2, Constants::SCREEN_HEIGHT);
+                        shader.Bind();
+                        
+                        glm::mat4 projR = glm::perspective(
+                            glm::radians(g_appState.camera_view.Zoom), 
+                            Constants::VIEWPORT_ASPECT_RATIO, 
+                            Constants::CAMERA_NEAR_PLANE, 
+                            Constants::CAMERA_FAR_PLANE
+                        );
+                        glm::mat4 viewR = g_appState.camera_view.GetViewMatrix();
+                        shader.SetUniformMat4f("u_MVP", projR * viewR);
+                        shader.SetUniform1i("mode", 0);  // Normal terrain mode
+                        terrain.Draw(shader);
+                        
+                        // Render color picking pass (needed for 3D mapping)
+                        renderColorPickingPass(shader, terrain);
+                        
+                        // Index this view (same as pressing 'I')
+                        Feature2D_IndexCurrentView(shader, terrain);
+                        
+                        // Small delay to ensure rendering is complete
+                        glFinish();
+                    }
+                }
+            }
+        }
+    }
+    
+    // Restore original camera state
+    g_appState.camera_view = originalCamera;
+    
+    std::cout << "[AutoDataset] Comprehensive dataset generation complete!" << std::endl;
+    std::cout << "[AutoDataset] Generated " << g_appState.feature2d.db.size() << " reference views from " 
+              << totalPositions << " positions with multiple orientations." << std::endl;
+    std::cout << "[AutoDataset] You can now move around and press 'B' while recording to test feature matching." << std::endl;
+}
+
 
 void printControls() {
     std::cout << "Controls:" << std::endl;
@@ -1265,6 +1345,7 @@ void printControls() {
     std::cout << "  F: Toggle 2D Feature Matching mode" << std::endl;
     std::cout << "  I: Index current camera view (build 2D->3D feature map)" << std::endl;
     std::cout << "  K: Clear indexed feature database" << std::endl;
+    std::cout << "  G: Generate comprehensive dataset (grid traversal with multiple orientations)" << std::endl;
     // On B (while recording) we also compute pose via feature matching (true vs computed).  // per PDF D. :contentReference[oaicite:6]{index=6}
     std::cout << "  P: Toggle point picking mode" << std::endl;
     std::cout << "  C: Calculate camera pose from picked points" << std::endl;
@@ -1449,11 +1530,65 @@ void renderCalculatedPath(Shader& shader, const glm::mat4& mvp) {
 // ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
+MeshBuffers createMeshBuffers(const std::vector<float>& vertices, const std::vector<unsigned int>& indices) {
+    MeshBuffers buffers;
+    buffers.indexCount = indices.size();
+    
+    glGenVertexArrays(1, &buffers.vao);
+    glGenBuffers(1, &buffers.vbo);
+    glGenBuffers(1, &buffers.ebo);
+    
+    glBindVertexArray(buffers.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, buffers.vbo);
+    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
+    
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers.ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
+    
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
+    
+    return buffers;
+}
+
+void initializeStaticMeshes(StaticMeshCache& cache) {
+    if (cache.initialized) return;
+    
+    // Create sphere mesh
+    std::vector<float> sphereVertices;
+    std::vector<unsigned int> sphereIndices;
+    createSphereMesh(sphereVertices, sphereIndices);
+    cache.sphere = createMeshBuffers(sphereVertices, sphereIndices);
+    
+    // Create arrow mesh
+    std::vector<float> arrowVertices;
+    std::vector<unsigned int> arrowIndices;
+    createArrowMesh(arrowVertices, arrowIndices);
+    cache.arrow = createMeshBuffers(arrowVertices, arrowIndices);
+    
+    cache.initialized = true;
+}
+
+void cleanupStaticMeshes(StaticMeshCache& cache) {
+    if (!cache.initialized) return;
+    
+    deleteMeshBuffers(cache.sphere);
+    deleteMeshBuffers(cache.arrow);
+    cache.initialized = false;
+}
+
+void deleteMeshBuffers(const MeshBuffers& buffers) {
+    glDeleteBuffers(1, &buffers.ebo);
+    glDeleteBuffers(1, &buffers.vbo);
+    glDeleteVertexArrays(1, &buffers.vao);
+}
+
 void cleanup() {
     // Clean up picking framebuffer resources
     glDeleteFramebuffers(1, &g_appState.pickingFBO);
     glDeleteTextures(1, &g_appState.pickingTexture);
     glDeleteRenderbuffers(1, &g_appState.pickingDepthBuffer);
 }
+
 
 
