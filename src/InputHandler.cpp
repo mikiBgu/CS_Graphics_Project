@@ -4,18 +4,9 @@
 #include <iostream>
 #include <cmath>
 
-// Forward declarations for functions that will remain in main.cpp for now
-// (These will be moved to other modules later)
-extern void togglePlaybackMode();
-extern void navigateRecordedPositions(int direction);
-extern void toggleRecording();
-extern void Feature2D_Toggle();
-extern void Feature2D_ClearDB();
-extern void addCameraPosition();
-extern void calculateCameraPose();
-extern void resetCameras();
-extern void switchCameraView();
-extern void navigateCalculatedCameras(int direction);
+#include "RecordingManager.h"
+#include "CameraController.h"
+#include "Feature2DManager.h"
 
 // ============================================================================
 // INPUT PROCESSING FUNCTIONS
@@ -42,7 +33,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS && 
         glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS && 
         g_appState.ctrlROk) {
-        togglePlaybackMode();
+        RecordingManager::togglePlaybackMode();
         g_appState.ctrlROk = false;
     }
     if (glfwGetKey(window, GLFW_KEY_R) == GLFW_RELEASE) {
@@ -69,7 +60,7 @@ void InputHandler::processInput(GLFWwindow* window) {
         static bool leftPressed = false, rightPressed = false;
         
         if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS && !leftPressed) {
-            navigateRecordedPositions(-1);
+            RecordingManager::navigateRecordedPositions(-1);
             leftPressed = true;
         }
         if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_RELEASE) {
@@ -77,7 +68,7 @@ void InputHandler::processInput(GLFWwindow* window) {
         }
         
         if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS && !rightPressed) {
-            navigateRecordedPositions(1);
+            RecordingManager::navigateRecordedPositions(1);
             rightPressed = true;
         }
         if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_RELEASE) {
@@ -90,7 +81,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS && !rPressed) {
         // Only allow recording if not in playback mode
         if (!g_appState.playbackMode) {
-            toggleRecording();
+            RecordingManager::toggleRecording();
         }
         rPressed = true;
     }
@@ -101,7 +92,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     // --- Part D: toggle feature mode ---
     static bool fPressed = false;
     if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS && !fPressed) {
-        Feature2D_Toggle();
+        Feature2DManager::toggle();
         fPressed = true;
     }
     if (glfwGetKey(window, GLFW_KEY_F) == GLFW_RELEASE) fPressed = false;
@@ -123,7 +114,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     static bool kPressed = false;
     if (glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS && !kPressed) {
         if (g_appState.feature2d.enabled) {
-            Feature2D_ClearDB();
+            Feature2DManager::clearDatabase();
         }
         kPressed = true;
     }
@@ -144,7 +135,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     static bool bPressed = false;
     if (g_appState.recording && !g_appState.playbackMode &&
         glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS && !bPressed) {
-        addCameraPosition();                       // (already there)
+        RecordingManager::addCameraPosition();                       // (already there)
         if (g_appState.feature2d.enabled) {
             g_appState.feature2d.requestMatchNow = true;  // <-- ADD THIS
             std::cout << "[Feature2D] Match requested" << std::endl;
@@ -191,7 +182,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     // Calculate camera pose
     static bool cPressed = false;
     if (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS && !cPressed) {
-        calculateCameraPose();
+        CameraController::calculateCameraPose();
         cPressed = true;
     }
     if (glfwGetKey(window, GLFW_KEY_C) == GLFW_RELEASE) {
@@ -201,7 +192,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     // Reset everything
     static bool qPressed = false;
     if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS && !qPressed) {
-        resetCameras();
+        CameraController::resetCameras();
         qPressed = true;
     }
     if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_RELEASE) {
@@ -211,7 +202,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     // Camera view switching
     static bool vPressed = false;
     if (glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS && !vPressed) {
-        switchCameraView();
+        CameraController::switchCameraView();
         vPressed = true;
     }
     if (glfwGetKey(window, GLFW_KEY_V) == GLFW_RELEASE) {
@@ -222,7 +213,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     static bool nPressed = false, mPressed = false;
     if (!g_appState.calculated_cameras.empty()) {
         if (glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS && !nPressed) {
-            navigateCalculatedCameras(1);
+            CameraController::navigateCalculatedCameras(1);
             nPressed = true;
         }
         if (glfwGetKey(window, GLFW_KEY_N) == GLFW_RELEASE) {
@@ -230,7 +221,7 @@ void InputHandler::processInput(GLFWwindow* window) {
         }
         
         if (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS && !mPressed) {
-            navigateCalculatedCameras(-1);
+            CameraController::navigateCalculatedCameras(-1);
             mPressed = true;
         }
         if (glfwGetKey(window, GLFW_KEY_M) == GLFW_RELEASE) {
