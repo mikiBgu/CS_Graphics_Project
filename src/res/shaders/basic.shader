@@ -60,6 +60,12 @@ void main() {
         FragColor = mix(terrainColor, wireframeColor, gridLines);
         return;
     }
+    else if (mode == 4) {
+        // Textured sprite/quad
+        vec4 tex = texture(u_Texture, TexCoord);
+        FragColor = tex * u_Color;
+        return;
+    }
 
     // Normalize height to 0-1 range based on actual terrain height range
     float normalizedHeight = (WorldPos.y + 32.0) / 128.0;  // Adjust to match DEM height range

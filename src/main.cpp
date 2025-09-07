@@ -15,6 +15,9 @@
 #include "Camera.h"
 #include "Dem.h"
 #include "P3PSolver.h"
+#include "MeshManager.h"
+#include "ApplicationState.h"
+#include "InputHandler.h"
 
 #include <iostream>
 #include <vector>
@@ -31,126 +34,15 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-// ============================================================================
-// CONSTANTS
-// ============================================================================
-namespace Constants {
-    static const unsigned int SCREEN_WIDTH = 1280;
-    static const unsigned int SCREEN_HEIGHT = 720;
-    static const float VIEWPORT_ASPECT_RATIO = static_cast<float>(SCREEN_WIDTH/2) / static_cast<float>(SCREEN_HEIGHT);
-    static const float CAMERA_NEAR_PLANE = 0.1f;
-    static const float CAMERA_FAR_PLANE = 10000000.0f;
-    
-    // Default camera positions
-    static const glm::vec3 DEFAULT_VIEW_POSITION(0.0f, 0.0f, 0.0f);
-    static const glm::vec3 DEFAULT_GLOBAL_POSITION(1024.0f, 2500.0f, 1024.0f);
-    static const glm::vec3 DEFAULT_UP_VECTOR(0.0f, 1.0f, 0.0f);
-    static const float DEFAULT_YAW = -160.0f;
-    static const float DEFAULT_PITCH = -60.0f;
-}
-
-// ============================================================================
-// DATA STRUCTURES
-// ============================================================================
-struct Pose {
-    glm::vec3 position;
-    glm::quat rotation;
-};
-
-struct CameraPosition {
-    glm::vec3 position;
-    glm::vec3 orientation;
-    float yaw;
-    float pitch;
-};
-
-struct PickedPoint {
-    glm::vec3 worldPosition;  // 3D world position
-    glm::vec2 mousePosition;  // Viewport coordinates
-    glm::vec2 windowCoords;   // Original window coordinates
-    glm::vec3 color;         // Color for visualization
-};
-
-// --- Part D: 2D Feature Matching data ---
-struct FeatureKeyframe {
-    std::vector<cv::KeyPoint> keypoints;
-    cv::Mat descriptors;                             // SIFT descriptors
-    std::vector<glm::vec3> keypointWorld;            // per-keypoint 3D world pos (via picking)
-};
-
-struct Feature2DState {
-    bool enabled = false;                            // toggled with 'F'
-    bool requestIndexSnapshot = false;               // 'I' requests an index at end of this frame
-    bool requestMatchNow = false;                    // 'B' while recording triggers matching
-    bool requestGenerateDataset = false;             // 'G' requests automatic dataset generation
-    std::vector<FeatureKeyframe> db;                 // reference views
-};
+// External global variables (defined in ApplicationState.cpp)
+extern cv::Ptr<cv::SIFT> g_siftDetector;
+extern cv::Ptr<cv::DescriptorMatcher> g_flannMatcher;
 
 
-// ============================================================================
-// APPLICATION STATE
-// ============================================================================
-struct ApplicationState {
-    // Timing
-    float deltaTime = 0.0f;
-    float lastFrame = 0.0f;
-    
-    // Cameras
-    Camera camera_view{Constants::DEFAULT_VIEW_POSITION, Constants::DEFAULT_UP_VECTOR, Constants::DEFAULT_YAW, Constants::DEFAULT_PITCH};
-    Camera camera_global{Constants::DEFAULT_GLOBAL_POSITION, Constants::DEFAULT_UP_VECTOR, Constants::DEFAULT_YAW, Constants::DEFAULT_PITCH};
-    std::vector<Camera> calculated_cameras;
-    size_t currentCalculatedIndex = 0;
-    Camera* activeCam = &camera_view;
-    
-    // Recording and playback
-    std::vector<Pose> flightPath;
-    std::vector<CameraPosition> cameraPositions;
-    size_t currentPositionIndex = 0;
-    bool recording = false;
-    bool playbackMode = false;
-    
-    // Mouse and input state
-    bool firstMouse = true;
-    double lastMouseX = Constants::SCREEN_WIDTH * 0.5;
-    double lastMouseY = Constants::SCREEN_HEIGHT * 0.5;
-    
-    // Rendering modes
-    bool wireframeMode = false;
-    bool showCalculatedView = false;
-    bool viewingCalculatedCamera = false;
-    
-    // Point picking
-    std::vector<PickedPoint> pickedPoints;
-    bool colorPickingMode = false;
-    
-    // OpenGL resources for picking
-    GLuint pickingFBO = 0;
-    GLuint pickingTexture = 0;
-    GLuint pickingDepthBuffer = 0;
-
-    // Part D state
-    Feature2DState feature2d;
-
-    
-    // Input state tracking
-    bool ctrlROk = true;
-} g_appState;
-
-// Global SIFT detector (shared between indexing and matching functions)
-static cv::Ptr<cv::SIFT> g_siftDetector = cv::SIFT::create(2000);
-
-// Global FLANN matcher for floating-point descriptors (SIFT)
-static cv::Ptr<cv::DescriptorMatcher> g_flannMatcher = cv::DescriptorMatcher::create(cv::DescriptorMatcher::FLANNBASED);
 
 // ============================================================================
 // FUNCTION DECLARATIONS
 // ============================================================================
-// Input handling
-void processInput(GLFWwindow* window);
-void mouse_callback(GLFWwindow* window, double xpos, double ypos);
-void mouse_button_callback(GLFWwindow* window, int button, int action, int mods);
-void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
-void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 
 // Initialization
 void initializeOpenGL();
@@ -166,9 +58,6 @@ void renderCalculatedPath(Shader& shader, const glm::mat4& mvp);
 void drawPickedPoints(Shader& shader, const glm::mat4& mvp);
 void drawCameraArrows(Shader& shader, const glm::mat4& mvp);
 
-// Mesh generation
-void createSphereMesh(std::vector<float>& vertices, std::vector<unsigned int>& indices, float radius = 2.0f, int sectors = 16, int stacks = 16);
-void createArrowMesh(std::vector<float>& vertices, std::vector<unsigned int>& indices, float length = 20.0f);
 
 // Camera operations
 void resetCameras();
@@ -185,25 +74,9 @@ void navigateRecordedPositions(int direction);
 // Utility
 void cleanup();
 
-// OpenGL helpers
-struct MeshBuffers {
-    GLuint vao, vbo, ebo;
-    size_t indexCount;
-};
-MeshBuffers createMeshBuffers(const std::vector<float>& vertices, const std::vector<unsigned int>& indices);
-void deleteMeshBuffers(const MeshBuffers& buffers);
-
-// Static mesh cache
-struct StaticMeshCache {
-    MeshBuffers sphere;
-    MeshBuffers arrow;
-    bool initialized = false;
-};
-void initializeStaticMeshes(StaticMeshCache& cache);
-void cleanupStaticMeshes(StaticMeshCache& cache);
-
-// Global static mesh cache
+// Static mesh cache (using MeshManager)
 static StaticMeshCache g_meshCache;
+
 
 // --- Part D: 2D feature matching (forward declarations)
 cv::Mat CaptureRightViewportBGR();
@@ -215,50 +88,6 @@ void Feature2D_MatchAndSolve(Shader& shader, const Dem& terrain);
 void GenerateAutomaticDataset(Shader& shader, const Dem& terrain);
 
 
-// ============================================================================
-// MESH GENERATION FUNCTIONS
-// ============================================================================
-void createSphereMesh(std::vector<float>& vertices, std::vector<unsigned int>& indices, float radius, int sectors, int stacks) {
-    vertices.clear();
-    indices.clear();
-    
-    // Generate vertices
-    for (int i = 0; i <= stacks; ++i) {
-        float stackAngle = M_PI / 2 - i * M_PI / stacks;
-        float xy = radius * cosf(stackAngle);
-        float z = radius * sinf(stackAngle);
-        
-        for (int j = 0; j <= sectors; ++j) {
-            float sectorAngle = j * 2 * M_PI / sectors;
-            float x = xy * cosf(sectorAngle);
-            float y = xy * sinf(sectorAngle);
-            
-            vertices.push_back(x);
-            vertices.push_back(y);
-            vertices.push_back(z);
-        }
-    }
-    
-    // Generate indices
-    for (int i = 0; i < stacks; ++i) {
-        int k1 = i * (sectors + 1);
-        int k2 = k1 + sectors + 1;
-        
-        for (int j = 0; j < sectors; ++j, ++k1, ++k2) {
-            if (i != 0) {
-                indices.push_back(k1);
-                indices.push_back(k2);
-                indices.push_back(k1 + 1);
-            }
-            
-            if (i != (stacks - 1)) {
-                indices.push_back(k1 + 1);
-                indices.push_back(k2);
-                indices.push_back(k2 + 1);
-            }
-        }
-    }
-}
 
 void drawPickedPoints(Shader& shader, const glm::mat4& mvp) {
     if (g_appState.pickedPoints.empty()) return;
@@ -320,73 +149,6 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
     }
 }
 
-void createArrowMesh(std::vector<float>& vertices, std::vector<unsigned int>& indices, float length) {
-    vertices.clear();
-    indices.clear();
-    
-    // Arrow shaft (cylinder)
-    const int segments = 8;
-    const float radius = length * 0.05f;
-    const float shaftLength = length * 0.7f;
-    
-    // Create cylinder vertices
-    for (int i = 0; i <= segments; i++) {
-        float angle = static_cast<float>(i) / segments * 2.0f * M_PI;
-        float x = cos(angle) * radius;
-        float y = sin(angle) * radius;
-        
-        // Start of cylinder
-        vertices.push_back(x);
-        vertices.push_back(y);
-        vertices.push_back(0.0f);
-        
-        // End of cylinder
-        vertices.push_back(x);
-        vertices.push_back(y);
-        vertices.push_back(-shaftLength);
-    }
-    
-    // Create cylinder indices
-    for (int i = 0; i < segments; i++) {
-        int base = i * 2;
-        // First triangle
-        indices.push_back(base);
-        indices.push_back(base + 1);
-        indices.push_back(base + 2);
-        // Second triangle
-        indices.push_back(base + 1);
-        indices.push_back(base + 3);
-        indices.push_back(base + 2);
-    }
-    
-    // Arrow head (cone)
-    const float coneRadius = length * 0.1f;
-    const int coneSegments = 8;
-    
-    // Cone tip
-    vertices.push_back(0.0f);
-    vertices.push_back(0.0f);
-    vertices.push_back(-length);
-    
-    // Create cone base vertices
-    for (int i = 0; i < coneSegments; i++) {
-        float angle = static_cast<float>(i) / coneSegments * 2.0f * M_PI;
-        float x = cos(angle) * coneRadius;
-        float y = sin(angle) * coneRadius;
-        
-        vertices.push_back(x);
-        vertices.push_back(y);
-        vertices.push_back(-shaftLength);
-    }
-    
-    // Create cone indices
-    int coneTipIndex = vertices.size() / 3 - coneSegments - 1;
-    for (int i = 0; i < coneSegments; i++) {
-        indices.push_back(coneTipIndex);
-        indices.push_back(coneTipIndex + 1 + i);
-        indices.push_back(coneTipIndex + 1 + ((i + 1) % coneSegments));
-    }
-}
 
 void drawCameraArrows(Shader& shader, const glm::mat4& mvp) {
     // Draw real camera arrow (red) using cached arrow mesh
@@ -451,10 +213,7 @@ int main() {
     glfwMakeContextCurrent(window);
     
     // Set callbacks
-    glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
-    glfwSetCursorPosCallback(window, mouse_callback);
-    glfwSetScrollCallback(window, scroll_callback);
-    glfwSetMouseButtonCallback(window, mouse_button_callback);
+    InputHandler::setupCallbacks(window);
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     
     // Initialize GLAD
@@ -465,12 +224,12 @@ int main() {
     
     initializeOpenGL();
     initializePickingFramebuffer();
-    initializeStaticMeshes(g_meshCache);
+    MeshManager::initializeStaticMeshes(g_meshCache);
     printControls();
     
     // Load resources
     Shader shader("res/shaders/basic.shader");
-    Dem terrain("res/dems/World_Elevation_Map_8_bit_(World_Height_map)_(alterative_version).png");
+    Dem terrain("res/dems/iceland_heightmap.png");
 
     // Main rendering loop
     while (!glfwWindowShouldClose(window)) {
@@ -479,7 +238,7 @@ int main() {
         g_appState.deltaTime = now - g_appState.lastFrame;
         g_appState.lastFrame = now;
         
-        processInput(window);
+        InputHandler::processInput(window);
         
         // Color picking pass (if enabled)
         if (g_appState.colorPickingMode) {
@@ -527,228 +286,12 @@ int main() {
     }
 
     // Cleanup
-    cleanupStaticMeshes(g_meshCache);
+    MeshManager::cleanupStaticMeshes(g_meshCache);
     cleanup();
     glfwTerminate();
     return 0;
 }
 
-void processInput(GLFWwindow* window) {
-    // Exit application
-    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
-        glfwSetWindowShouldClose(window, true);
-    }
-    
-    // Camera switching
-    static bool tabPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_TAB) == GLFW_PRESS && !tabPressed) {
-        g_appState.activeCam = (g_appState.activeCam == &g_appState.camera_view) ? 
-                               &g_appState.camera_global : &g_appState.camera_view;
-        tabPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_TAB) == GLFW_RELEASE) {
-        tabPressed = false;
-    }
-
-    // Handle Ctrl+R for playback mode
-    if (glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS && 
-        glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS && 
-        g_appState.ctrlROk) {
-        togglePlaybackMode();
-        g_appState.ctrlROk = false;
-    }
-    if (glfwGetKey(window, GLFW_KEY_R) == GLFW_RELEASE) {
-        g_appState.ctrlROk = true;
-    }
-
-    // Camera movement
-    if (!g_appState.playbackMode) {
-        // Normal camera movement
-        if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
-            g_appState.activeCam->ProcessKeyboard(FORWARD, g_appState.deltaTime);
-        }
-        if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
-            g_appState.activeCam->ProcessKeyboard(BACKWARD, g_appState.deltaTime);
-        }
-        if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
-            g_appState.activeCam->ProcessKeyboard(LEFT, g_appState.deltaTime);
-        }
-        if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
-            g_appState.activeCam->ProcessKeyboard(RIGHT, g_appState.deltaTime);
-        }
-    } else {
-        // Playback mode navigation
-        static bool leftPressed = false, rightPressed = false;
-        
-        if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS && !leftPressed) {
-            navigateRecordedPositions(-1);
-            leftPressed = true;
-        }
-        if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_RELEASE) {
-            leftPressed = false;
-        }
-        
-        if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS && !rightPressed) {
-            navigateRecordedPositions(1);
-            rightPressed = true;
-        }
-        if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_RELEASE) {
-            rightPressed = false;
-        }
-    }
-
-    // Recording controls
-    static bool rPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS && !rPressed) {
-        // Only allow recording if not in playback mode
-        if (!g_appState.playbackMode) {
-            toggleRecording();
-        }
-        rPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_R) == GLFW_RELEASE) {
-        rPressed = false;
-    }
-        // --- Part D: toggle feature mode ---
-    static bool fPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS && !fPressed) {
-        Feature2D_Toggle();
-        fPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_F) == GLFW_RELEASE) fPressed = false;
-
-    // --- Part D: index current view (deferred to end of frame) ---
-    static bool iPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_I) == GLFW_PRESS && !iPressed) {
-        if (g_appState.feature2d.enabled) {
-            g_appState.feature2d.requestIndexSnapshot = true;
-            std::cout << "[Feature2D] Index snapshot requested" << std::endl;
-        } else {
-            std::cout << "[Feature2D] Feature mode not enabled. Press 'F' first." << std::endl;
-        }
-        iPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_I) == GLFW_RELEASE) iPressed = false;
-
-    // --- Part D: clear database ---
-    static bool kPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS && !kPressed) {
-        if (g_appState.feature2d.enabled) {
-            Feature2D_ClearDB();
-        }
-        kPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_K) == GLFW_RELEASE) kPressed = false;
-
-    // --- Part D: generate automatic dataset ---
-    static bool gPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS && !gPressed) {
-        if (g_appState.feature2d.enabled) {
-            g_appState.feature2d.requestGenerateDataset = true;
-            std::cout << "[AutoDataset] Dataset generation requested" << std::endl;
-        }
-        gPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_G) == GLFW_RELEASE) gPressed = false;
-
-    // Add position when B is pressed in recording mode
-    static bool bPressed = false;
-    if (g_appState.recording && !g_appState.playbackMode &&
-        glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS && !bPressed) {
-        addCameraPosition();                       // (already there)
-        if (g_appState.feature2d.enabled) {
-            g_appState.feature2d.requestMatchNow = true;  // <-- ADD THIS
-            std::cout << "[Feature2D] Match requested" << std::endl;
-        }
-        bPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_B) == GLFW_RELEASE) {
-        bPressed = false;
-    }
-
-    // Wireframe toggle
-    static bool spacePressed = false;
-    if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS && !spacePressed) {
-        g_appState.wireframeMode = !g_appState.wireframeMode;
-        glPolygonMode(GL_FRONT_AND_BACK, g_appState.wireframeMode ? GL_LINE : GL_FILL);
-        spacePressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_RELEASE) {
-        spacePressed = false;
-    }
-
-    // Point picking mode toggle
-    static bool pPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_P) == GLFW_PRESS && !pPressed) {
-        g_appState.colorPickingMode = !g_appState.colorPickingMode;
-        glfwSetInputMode(window, GLFW_CURSOR, 
-                        g_appState.colorPickingMode ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
-        pPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_P) == GLFW_RELEASE) {
-        pPressed = false;
-    }
-
-    // Clear picked points
-    static bool xPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_X) == GLFW_PRESS && !xPressed) {
-        g_appState.pickedPoints.clear();
-        xPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_X) == GLFW_RELEASE) {
-        xPressed = false;
-    }
-
-    // Calculate camera pose
-    static bool cPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS && !cPressed) {
-        calculateCameraPose();
-        cPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_C) == GLFW_RELEASE) {
-        cPressed = false;
-    }
-
-    // Reset everything
-    static bool qPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS && !qPressed) {
-        resetCameras();
-        qPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_RELEASE) {
-        qPressed = false;
-    }
-
-    // Camera view switching
-    static bool vPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS && !vPressed) {
-        switchCameraView();
-        vPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_V) == GLFW_RELEASE) {
-        vPressed = false;
-    }
-
-    // Navigate calculated cameras
-    static bool nPressed = false, mPressed = false;
-    if (!g_appState.calculated_cameras.empty()) {
-        if (glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS && !nPressed) {
-            navigateCalculatedCameras(1);
-            nPressed = true;
-        }
-        if (glfwGetKey(window, GLFW_KEY_N) == GLFW_RELEASE) {
-            nPressed = false;
-        }
-        
-        if (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS && !mPressed) {
-            navigateCalculatedCameras(-1);
-            mPressed = true;
-        }
-        if (glfwGetKey(window, GLFW_KEY_M) == GLFW_RELEASE) {
-            mPressed = false;
-        }
-    }
-}
 
 // ============================================================================
 // CAMERA AND APPLICATION CONTROL FUNCTIONS
@@ -944,33 +487,6 @@ void navigateCalculatedCameras(int direction) {
     
     std::cout << "Viewing calculated camera " << g_appState.currentCalculatedIndex + 1 
               << " of " << g_appState.calculated_cameras.size() << std::endl;
-}
-
-// ============================================================================
-// INPUT CALLBACK FUNCTIONS
-// ============================================================================
-void mouse_callback(GLFWwindow* window, double xpos, double ypos) {
-    if (g_appState.firstMouse) {
-        g_appState.lastMouseX = xpos;
-        g_appState.lastMouseY = ypos;
-        g_appState.firstMouse = false;
-    }
-    
-    if (!g_appState.colorPickingMode) {  // Only process camera movement when not in picking mode
-        float xoffset = static_cast<float>(xpos - g_appState.lastMouseX);
-        float yoffset = static_cast<float>(g_appState.lastMouseY - ypos);  // Reversed since y-coordinates go from bottom to top
-        g_appState.lastMouseX = xpos;
-        g_appState.lastMouseY = ypos;
-        g_appState.activeCam->ProcessMouseMovement(xoffset, yoffset);
-    }
-}
-
-void scroll_callback(GLFWwindow* window, double xoffset, double yoffset) {
-    g_appState.activeCam->ProcessMouseScroll(static_cast<float>(yoffset));
-}
-
-void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
-    glViewport(0, 0, width, height);
 }
 
 // ============================================================================
@@ -1530,58 +1046,6 @@ void renderCalculatedPath(Shader& shader, const glm::mat4& mvp) {
 // ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
-MeshBuffers createMeshBuffers(const std::vector<float>& vertices, const std::vector<unsigned int>& indices) {
-    MeshBuffers buffers;
-    buffers.indexCount = indices.size();
-    
-    glGenVertexArrays(1, &buffers.vao);
-    glGenBuffers(1, &buffers.vbo);
-    glGenBuffers(1, &buffers.ebo);
-    
-    glBindVertexArray(buffers.vao);
-    glBindBuffer(GL_ARRAY_BUFFER, buffers.vbo);
-    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
-    
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers.ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
-    
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
-    
-    return buffers;
-}
-
-void initializeStaticMeshes(StaticMeshCache& cache) {
-    if (cache.initialized) return;
-    
-    // Create sphere mesh
-    std::vector<float> sphereVertices;
-    std::vector<unsigned int> sphereIndices;
-    createSphereMesh(sphereVertices, sphereIndices);
-    cache.sphere = createMeshBuffers(sphereVertices, sphereIndices);
-    
-    // Create arrow mesh
-    std::vector<float> arrowVertices;
-    std::vector<unsigned int> arrowIndices;
-    createArrowMesh(arrowVertices, arrowIndices);
-    cache.arrow = createMeshBuffers(arrowVertices, arrowIndices);
-    
-    cache.initialized = true;
-}
-
-void cleanupStaticMeshes(StaticMeshCache& cache) {
-    if (!cache.initialized) return;
-    
-    deleteMeshBuffers(cache.sphere);
-    deleteMeshBuffers(cache.arrow);
-    cache.initialized = false;
-}
-
-void deleteMeshBuffers(const MeshBuffers& buffers) {
-    glDeleteBuffers(1, &buffers.ebo);
-    glDeleteBuffers(1, &buffers.vbo);
-    glDeleteVertexArrays(1, &buffers.vao);
-}
 
 void cleanup() {
     // Clean up picking framebuffer resources
