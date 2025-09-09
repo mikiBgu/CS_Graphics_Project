@@ -9,7 +9,7 @@
 // CONSTANTS
 // ============================================================================
 namespace {
-    constexpr int RESOLUTION_FACTOR = 4;       // Vertex decimation factor
+    constexpr int RESOLUTION_FACTOR = 1;       // Vertex decimation factor
     constexpr float HEIGHT_SCALE = 128.0f / 256.0f;  // Height scaling factor
     constexpr float HEIGHT_OFFSET = 32.0f;     // Height offset
     constexpr float TERRAIN_SIZE = 2048.0f;    // Total terrain size
