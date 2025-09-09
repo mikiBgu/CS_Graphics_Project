@@ -77,6 +77,8 @@ struct ApplicationState {
     bool wireframeMode = false;
     bool showCalculatedView = false;
     bool viewingCalculatedCamera = false;
+
+    bool lightingMode = false;
     
     // Point picking
     std::vector<PickedPoint> pickedPoints;

@@ -57,6 +57,15 @@ void Renderer::renderColorPickingPass(Shader& shader, const Dem& terrain) {
     );
     glm::mat4 viewR = g_appState.camera_view.GetViewMatrix();
     shader.SetUniformMat4f("u_MVP", projR * viewR);
+    // Set lighting defaults (not used in mode 2 but harmless)
+    shader.SetUniform3f("u_LightDir", glm::vec3(-0.3f, -1.0f, -0.2f));
+    if (g_appState.lightingMode) {
+        shader.SetUniform3f("u_LightColor", glm::vec3(1.0f, 0.5f, 0.33f));
+    }
+    else{
+        shader.SetUniform3f("u_LightColor", glm::vec3(1.0f, 1.0f, 1.0f)); 
+    }
+    shader.SetUniform3f("u_AmbientColor", glm::vec3(0.25f, 0.25f, 0.25f));
     terrain.Draw(shader);
 
     // Switch back to default framebuffer
@@ -78,6 +87,14 @@ void Renderer::renderLeftViewport(Shader& shader, const Dem& terrain) {
     glm::mat4 viewL = g_appState.camera_global.GetViewMatrix();
     glm::mat4 mvpL = projL * viewL;
     shader.SetUniformMat4f("u_MVP", mvpL);
+    shader.SetUniform3f("u_LightDir", glm::vec3(-0.3f, -1.0f, -0.2f));
+    if (g_appState.lightingMode) {
+        shader.SetUniform3f("u_LightColor", glm::vec3(1.0f, 0.5f, 0.33f));
+    }
+    else{
+        shader.SetUniform3f("u_LightColor", glm::vec3(1.0f, 1.0f, 1.0f)); 
+    }
+    shader.SetUniform3f("u_AmbientColor", glm::vec3(0.25f, 0.25f, 0.25f));
     terrain.Draw(shader);
     
     // Flight path pass
@@ -117,6 +134,14 @@ void Renderer::renderRightViewport(Shader& shader, const Dem& terrain) {
     glm::mat4 mvpR = projR * viewR;
     shader.SetUniformMat4f("u_MVP", mvpR);
     shader.SetUniform1i("mode", 0);  // Normal terrain mode
+    shader.SetUniform3f("u_LightDir", glm::vec3(-0.3f, -1.0f, -0.2f));
+    if (g_appState.lightingMode) {
+        shader.SetUniform3f("u_LightColor", glm::vec3(1.0f, 0.5f, 0.33f));
+    }
+    else{
+        shader.SetUniform3f("u_LightColor", glm::vec3(1.0f, 1.0f, 1.0f)); 
+    }
+    shader.SetUniform3f("u_AmbientColor", glm::vec3(0.25f, 0.25f, 0.25f));
     terrain.Draw(shader);
 
     // If we're viewing calculated camera and want to show comparison, draw true camera view as overlay

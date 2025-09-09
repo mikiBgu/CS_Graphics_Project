@@ -210,6 +210,16 @@ void InputHandler::processInput(GLFWwindow* window) {
             mPressed = false;
         }
     }
+
+    // Lighting mode toggle
+    static bool lPressed = false;
+    if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS && !lPressed) {
+        g_appState.lightingMode = !g_appState.lightingMode;
+        lPressed = true;
+    }
+    if (glfwGetKey(window, GLFW_KEY_L) == GLFW_RELEASE) {
+        lPressed = false;
+    }
 }
 
 // ============================================================================
