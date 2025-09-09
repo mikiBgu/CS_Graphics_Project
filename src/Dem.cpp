@@ -119,7 +119,7 @@ void Dem::Draw(Shader& shader) const {
     ebo->Bind();
     
     // Set polygon mode based on wireframe setting
-    if (wireframeMode) {
+    if (g_appState.wireframeMode) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     } else {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -140,7 +140,7 @@ void Dem::Draw(Shader& shader) const {
     }
     
     // Reset polygon mode if it was changed
-    if (wireframeMode) {
+    if (g_appState.wireframeMode) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
     

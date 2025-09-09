@@ -43,7 +43,6 @@ struct Feature2DState {
     bool enabled = false;                            // toggled with 'F'
     bool requestIndexSnapshot = false;               // 'I' requests an index at end of this frame
     bool requestMatchNow = false;                    // 'B' while recording triggers matching
-    //bool requestGenerateDataset = false;             // 'G' requests automatic dataset generation
     std::vector<FeatureKeyframe> db;                 // reference views
 };
 

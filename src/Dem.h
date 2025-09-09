@@ -12,6 +12,7 @@
 #include <iostream>
 #include <algorithm>
 #include <glm/glm.hpp>
+#include "ApplicationState.h"
 
 /**
  * @brief Digital Elevation Model (DEM) terrain renderer
@@ -34,7 +35,6 @@ private:
     IndexBuffer* ebo;
     
     // Rendering parameters
-    bool wireframeMode = false;
     unsigned int numStrips;
     unsigned int numTrisPerStrip;
     

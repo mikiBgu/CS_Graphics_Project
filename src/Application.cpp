@@ -143,10 +143,6 @@ void Application::handleFeature2DRequests() {
             Feature2DManager::matchAndSolve(*m_shader, *m_terrain);   // <-- this pushes the camera
             g_appState.feature2d.requestMatchNow = false;
         }
-        // if (g_appState.feature2d.requestGenerateDataset) {
-        //     Feature2DManager::generateAutomaticDataset(*m_shader, *m_terrain);  // <-- generate automatic dataset
-        //     g_appState.feature2d.requestGenerateDataset = false;
-        // }
     }
 }
 
