@@ -60,13 +60,6 @@ public:
     void Draw(Shader& shader) const;
     
     /**
-     * @brief Set wireframe rendering mode
-     * 
-     * @param wireframe True for wireframe, false for solid rendering
-     */
-    void SetWireframeMode(bool wireframe) { wireframeMode = wireframe; }
-    
-    /**
      * @brief Get height map width
      */
     int GetWidth() const { return width; }

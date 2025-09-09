@@ -123,9 +123,9 @@ void CameraController::navigateCalculatedCameras(int direction) {
     if (g_appState.calculated_cameras.empty()) return;
     
     if (direction > 0) {
-        g_appState.currentCalculatedIndex = (g_appState.currentCalculatedIndex + 1) % g_appState.calculated_cameras.size();
+        g_appState.currentCalculatedIndex = (g_appState.currentCalculatedIndex + 1 >= g_appState.calculated_cameras.size() ? g_appState.currentCalculatedIndex : g_appState.currentCalculatedIndex + 1);
     } else {
-        g_appState.currentCalculatedIndex = (g_appState.currentCalculatedIndex - 1 + g_appState.calculated_cameras.size()) % g_appState.calculated_cameras.size();
+        g_appState.currentCalculatedIndex = (((int)g_appState.currentCalculatedIndex) - 1 < 0 ? 0 : g_appState.currentCalculatedIndex - 1);
     }
     
     std::cout << "Viewing calculated camera " << g_appState.currentCalculatedIndex + 1 
