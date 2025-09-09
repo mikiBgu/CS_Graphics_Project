@@ -179,3 +179,50 @@ void CameraController::mouseButtonCallback(GLFWwindow* window, int button, int a
         g_appState.pickedPoints.push_back({worldPos, mousePos, windowCoords, color});
     }
 }
+
+
+/*For Debugging (Pixel perfect colorpicking) */
+
+// void CameraController::mouseButtonCallback(GLFWwindow* window, int button, int action, int mods) {
+//     if (g_appState.colorPickingMode && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+//         double xpos, ypos;
+//         glfwGetCursorPos(window, &xpos, &ypos);
+        
+//         // Check if click is in the right viewport
+//         if (xpos < Constants::SCREEN_WIDTH / 2) {
+//             return; // Ignore clicks in left viewport
+//         }
+        
+//         // Convert window coordinates to viewport coordinates for right viewport
+//         int viewportX = static_cast<int>(xpos) - Constants::SCREEN_WIDTH / 2;
+//         int viewportY = Constants::SCREEN_HEIGHT - static_cast<int>(ypos);
+        
+//         // Store the original window coordinates for reference
+//         glm::vec2 windowCoords(xpos, ypos);
+        
+//         // Read from picking framebuffer
+//         glBindFramebuffer(GL_READ_FRAMEBUFFER, g_appState.pickingFBO);
+//         float pixel[4];
+//         glReadPixels(viewportX, viewportY, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+//         glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+        
+//         // Convert color back to world position
+//         glm::vec3 worldPos(
+//             pixel[0] * 2000.0f - 1000.0f,
+//             pixel[1] * 2000.0f - 1000.0f,
+//             pixel[2] * 2000.0f - 1000.0f
+//         );
+        
+//         // Calculate mouse position in viewport coordinates
+//         glm::vec2 mousePos(viewportX, viewportY);
+        
+//         // Generate a unique color for this point
+//         glm::vec3 color(
+//             std::fmod(g_appState.pickedPoints.size() * 0.1f, 1.0f),
+//             std::fmod(g_appState.pickedPoints.size() * 0.2f, 1.0f),
+//             std::fmod(g_appState.pickedPoints.size() * 0.3f, 1.0f)
+//         );
+        
+//         g_appState.pickedPoints.push_back({worldPos, mousePos, windowCoords, color});
+//     }
+// }
