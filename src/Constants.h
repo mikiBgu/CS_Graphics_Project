@@ -10,7 +10,7 @@ namespace Constants {
     static const unsigned int SCREEN_HEIGHT = 1080;
     static const float VIEWPORT_ASPECT_RATIO = static_cast<float>(SCREEN_WIDTH/2) / static_cast<float>(SCREEN_HEIGHT);
     static const float CAMERA_NEAR_PLANE = 0.1f;
-    static const float CAMERA_FAR_PLANE = 1000.0f;
+    static const float CAMERA_FAR_PLANE = 100000.0f;
     
     // Default camera positions
     static const glm::vec3 DEFAULT_VIEW_POSITION(0.0f, 0.0f, 0.0f);
