@@ -49,7 +49,7 @@ bool Application::initializeWindow() {
         Constants::SCREEN_WIDTH, 
         Constants::SCREEN_HEIGHT, 
         "DEM Navigation", 
-        glfwGetPrimaryMonitor(), 
+        nullptr, 
         nullptr
     );
     
@@ -60,6 +60,8 @@ bool Application::initializeWindow() {
     }
     
     glfwMakeContextCurrent(m_window);
+    // Set initial window title
+    glfwSetWindowTitle(m_window, "DEM Navigation - Mode: Navigation");
     
     // Set callbacks
     InputHandler::setupCallbacks(m_window);
@@ -92,7 +94,7 @@ void Application::initializeResources() {
     
     // Load resources
     m_shader = new Shader("res/shaders/basic.shader");
-    m_terrain = new Dem("res/dems/iceland_heightmap.png");
+    m_terrain = new Dem("res/dems/World_Elevation_Map_8_bit_(World_Height_map)_(alterative_version).png");
 }
 
 void Application::processFrame() {

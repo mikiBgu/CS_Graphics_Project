@@ -1,5 +1,67 @@
 #include "InputHandler.h"
+#include <string>
+#include <vector>
 
+
+// ============================================================================
+// WINDOW TITLE HELPERS (file-local)
+// ============================================================================
+namespace {
+    static const char* kTitleBase = "DEM Navigation";
+    static const char* kTitleModeDefault = "Navigation";
+    static const char* kTitleModePlayback = "Playback";
+    static const char* kTitleModeRecording = "Recording";
+    static const char* kTitleModeColorPicking = "Color Picking";
+    static const char* kTitleModeFeature2D = "Feature Matching";
+
+    static void updateWindowTitle(GLFWwindow* window) {
+        std::vector<std::string> active;
+        if (g_appState.playbackMode) {
+            std::string label = kTitleModePlayback;
+            // Indices for real and calculated sequences
+            std::string realIdx;
+            if (!g_appState.cameraPositions.empty()) {
+                realIdx = std::to_string(static_cast<int>(g_appState.currentPositionIndex + 1)) + "/" +
+                          std::to_string(static_cast<int>(g_appState.cameraPositions.size()));
+            }
+            std::string calcIdx;
+            if (!g_appState.calculated_cameras.empty()) {
+                calcIdx = std::to_string(static_cast<int>(g_appState.currentCalculatedIndex + 1)) + "/" +
+                          std::to_string(static_cast<int>(g_appState.calculated_cameras.size()));
+            }
+            // Which view is active
+            std::string viewStr = g_appState.viewingCalculatedCamera ? "Calculated" : "Real";
+            // Build compact label
+            label += " [";
+            bool wrote = false;
+            if (!realIdx.empty()) { label += "Real " + realIdx; wrote = true; }
+            if (!calcIdx.empty()) { label += (wrote ? " | " : ""); label += "Calc " + calcIdx; wrote = true; }
+            label += "] (Viewing " + viewStr + ")";
+            active.push_back(label);
+        }
+        if (g_appState.recording) active.push_back(std::string(kTitleModeRecording));
+        if (g_appState.colorPickingMode) active.push_back(std::string(kTitleModeColorPicking));
+        if (g_appState.feature2d.enabled) active.push_back(std::string(kTitleModeFeature2D));
+        bool navActive = !g_appState.colorPickingMode && !g_appState.playbackMode;
+        if (navActive) active.push_back(std::string(kTitleModeDefault));
+
+        std::string title = std::string(kTitleBase);
+        if (active.empty()) {
+            title += " - Mode: ";
+            title += kTitleModeDefault;
+        } else if (active.size() == 1) {
+            title += " - Mode: ";
+            title += active[0];
+        } else {
+            title += " - Modes: ";
+            for (size_t i = 0; i < active.size(); ++i) {
+                if (i > 0) title += " | ";
+                title += active[i];
+            }
+        }
+        glfwSetWindowTitle(window, title.c_str());
+    }
+}
 
 // ============================================================================
 // INPUT PROCESSING FUNCTIONS
@@ -220,6 +282,9 @@ void InputHandler::processInput(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_L) == GLFW_RELEASE) {
         lPressed = false;
     }
+
+    // Update window title after processing inputs/mode toggles
+    updateWindowTitle(window);
 }
 
 // ============================================================================
