@@ -1,7 +1,5 @@
 #include "RecordingManager.h"
-#include "ApplicationState.h"
-#include <iostream>
-#include <glm/gtc/matrix_transform.hpp>
+
 
 void RecordingManager::toggleRecording() {
     g_appState.recording = !g_appState.recording;

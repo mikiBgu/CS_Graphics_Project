@@ -32,6 +32,11 @@ uniform int displayGrayscale;
 uniform vec4 u_Color;
 uniform sampler2D u_Texture;
 
+// Lighting uniforms (directional light)
+uniform vec3 u_LightDir;      // Direction FROM light TOWARDS scene (will be normalized)
+uniform vec3 u_LightColor;    // RGB intensity of the light
+uniform vec3 u_AmbientColor;  // Ambient term
+
 void main() {
     if (mode == 1) {
         // Flat-color pass for cubes/lines
@@ -75,22 +80,30 @@ void main() {
         FragColor = vec4(normalizedHeight);
     } else {
         // Four-zone terrain coloring: blue valleys -> green lowlands -> brown mountains -> white peaks
+        vec3 baseColor;
         if (normalizedHeight < 0.2) {
-            // Blue valleys (deep blue to lighter blue)
             float t = normalizedHeight / 0.2;
-            FragColor = vec4(0.0, 0.0, 0.4 + 0.3 * t, 1.0);
+            baseColor = vec3(0.0, 0.0, 0.4 + 0.3 * t);
         } else if (normalizedHeight < 0.4) {
-            // Green lowlands (transition from blue to green)
             float t = (normalizedHeight - 0.2) / 0.2;
-            FragColor = vec4(0.0, 0.3 + 0.4 * t, 0.7 - 0.3 * t, 1.0);
+            baseColor = vec3(0.0, 0.3 + 0.4 * t, 0.7 - 0.3 * t);
         } else if (normalizedHeight < 0.7) {
-            // Brown mountains (transition from green to brown)
             float t = (normalizedHeight - 0.4) / 0.3;
-            FragColor = vec4(0.3 + 0.3 * t, 0.7 - 0.4 * t, 0.4 - 0.2 * t, 1.0);
+            baseColor = vec3(0.3 + 0.3 * t, 0.7 - 0.4 * t, 0.4 - 0.2 * t);
         } else {
-            // White peaks (transition from brown to white)
             float t = (normalizedHeight - 0.7) / 0.3;
-            FragColor = vec4(0.6 + 0.4 * t, 0.3 + 0.7 * t, 0.2 + 0.8 * t, 1.0);
+            baseColor = vec3(0.6 + 0.4 * t, 0.3 + 0.7 * t, 0.2 + 0.8 * t);
         }
+
+        // Compute per-fragment normal from derivatives of world position
+        vec3 dPosdx = dFdx(WorldPos);
+        vec3 dPosdy = dFdy(WorldPos);
+        vec3 N = normalize(cross(dPosdx, dPosdy));
+        vec3 L = normalize(u_LightDir);
+
+        float NdotL = max(dot(N, -L), 0.0); // light dir points from light to scene
+        vec3 lighting = u_AmbientColor + u_LightColor * NdotL;
+        vec3 shaded = baseColor * lighting;
+        FragColor = vec4(clamp(shaded, 0.0, 1.0), 1.0);
     }
 }

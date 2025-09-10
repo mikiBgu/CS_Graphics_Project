@@ -12,6 +12,7 @@
 #include <iostream>
 #include <algorithm>
 #include <glm/glm.hpp>
+#include "ApplicationState.h"
 
 /**
  * @brief Digital Elevation Model (DEM) terrain renderer
@@ -34,7 +35,6 @@ private:
     IndexBuffer* ebo;
     
     // Rendering parameters
-    bool wireframeMode = false;
     unsigned int numStrips;
     unsigned int numTrisPerStrip;
     
@@ -58,13 +58,6 @@ public:
      * @param shader Shader to use for rendering
      */
     void Draw(Shader& shader) const;
-    
-    /**
-     * @brief Set wireframe rendering mode
-     * 
-     * @param wireframe True for wireframe, false for solid rendering
-     */
-    void SetWireframeMode(bool wireframe) { wireframeMode = wireframe; }
     
     /**
      * @brief Get height map width

@@ -21,7 +21,7 @@ public:
     static void clearDatabase();
     static void indexCurrentView(Shader& shader, const Dem& terrain);
     static void matchAndSolve(Shader& shader, const Dem& terrain);
-    static void generateAutomaticDataset(Shader& shader, const Dem& terrain);
+    //static void generateAutomaticDataset(Shader& shader, const Dem& terrain);
     
     // Utility functions
     static cv::Mat captureRightViewportBGR();

@@ -75,6 +75,13 @@ void Shader::SetUniform4f(const std::string& name, const glm::vec4& value)
         glUniform4f(loc, value.r, value.g, value.b, value.a);
 }
 
+void Shader::SetUniform3f(const std::string& name, const glm::vec3& value)
+{
+    GLint loc = GetUniformLocation(name);
+    if (loc != -1)
+        glUniform3f(loc, value.r, value.g, value.b);
+}
+
 void Shader::SetUniformMat4f(const std::string& name, const glm::mat4& matrix)
 {
     GLint loc = GetUniformLocation(name);

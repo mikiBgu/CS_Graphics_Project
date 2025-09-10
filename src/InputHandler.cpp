@@ -1,5 +1,67 @@
 #include "InputHandler.h"
+#include <string>
+#include <vector>
 
+
+// ============================================================================
+// WINDOW TITLE HELPERS (file-local)
+// ============================================================================
+namespace {
+    static const char* kTitleBase = "DEM Navigation";
+    static const char* kTitleModeDefault = "Navigation";
+    static const char* kTitleModePlayback = "Playback";
+    static const char* kTitleModeRecording = "Recording";
+    static const char* kTitleModeColorPicking = "Color Picking";
+    static const char* kTitleModeFeature2D = "Feature Matching";
+
+    static void updateWindowTitle(GLFWwindow* window) {
+        std::vector<std::string> active;
+        if (g_appState.playbackMode) {
+            std::string label = kTitleModePlayback;
+            // Indices for real and calculated sequences
+            std::string realIdx;
+            if (!g_appState.cameraPositions.empty()) {
+                realIdx = std::to_string(static_cast<int>(g_appState.currentPositionIndex + 1)) + "/" +
+                          std::to_string(static_cast<int>(g_appState.cameraPositions.size()));
+            }
+            std::string calcIdx;
+            if (!g_appState.calculated_cameras.empty()) {
+                calcIdx = std::to_string(static_cast<int>(g_appState.currentCalculatedIndex + 1)) + "/" +
+                          std::to_string(static_cast<int>(g_appState.calculated_cameras.size()));
+            }
+            // Which view is active
+            std::string viewStr = g_appState.viewingCalculatedCamera ? "Calculated" : "Real";
+            // Build compact label
+            label += " [";
+            bool wrote = false;
+            if (!realIdx.empty()) { label += "Real " + realIdx; wrote = true; }
+            if (!calcIdx.empty()) { label += (wrote ? " | " : ""); label += "Calc " + calcIdx; wrote = true; }
+            label += "] (Viewing " + viewStr + ")";
+            active.push_back(label);
+        }
+        if (g_appState.recording) active.push_back(std::string(kTitleModeRecording));
+        if (g_appState.colorPickingMode) active.push_back(std::string(kTitleModeColorPicking));
+        if (g_appState.feature2d.enabled) active.push_back(std::string(kTitleModeFeature2D));
+        bool navActive = !g_appState.colorPickingMode && !g_appState.playbackMode;
+        if (navActive) active.push_back(std::string(kTitleModeDefault));
+
+        std::string title = std::string(kTitleBase);
+        if (active.empty()) {
+            title += " - Mode: ";
+            title += kTitleModeDefault;
+        } else if (active.size() == 1) {
+            title += " - Mode: ";
+            title += active[0];
+        } else {
+            title += " - Modes: ";
+            for (size_t i = 0; i < active.size(); ++i) {
+                if (i > 0) title += " | ";
+                title += active[i];
+            }
+        }
+        glfwSetWindowTitle(window, title.c_str());
+    }
+}
 
 // ============================================================================
 // INPUT PROCESSING FUNCTIONS
@@ -34,7 +96,7 @@ void InputHandler::processInput(GLFWwindow* window) {
     }
 
     // Camera movement
-    if (!g_appState.playbackMode) {
+    if (!g_appState.playbackMode || g_appState.activeCam == &g_appState.camera_global) {
         // Normal camera movement
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
             g_appState.activeCam->ProcessKeyboard(FORWARD, g_appState.deltaTime);
@@ -71,7 +133,7 @@ void InputHandler::processInput(GLFWwindow* window) {
 
     // Recording controls
     static bool rPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS && !rPressed) {
+    if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS && !rPressed && g_appState.ctrlROk) {
         // Only allow recording if not in playback mode
         if (!g_appState.playbackMode) {
             RecordingManager::toggleRecording();
@@ -112,17 +174,6 @@ void InputHandler::processInput(GLFWwindow* window) {
         kPressed = true;
     }
     if (glfwGetKey(window, GLFW_KEY_K) == GLFW_RELEASE) kPressed = false;
-
-    // --- Part D: generate automatic dataset ---
-    static bool gPressed = false;
-    if (glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS && !gPressed) {
-        if (g_appState.feature2d.enabled) {
-            g_appState.feature2d.requestGenerateDataset = true;
-            std::cout << "[AutoDataset] Dataset generation requested" << std::endl;
-        }
-        gPressed = true;
-    }
-    if (glfwGetKey(window, GLFW_KEY_G) == GLFW_RELEASE) gPressed = false;
 
     // Add position when B is pressed in recording mode
     static bool bPressed = false;
@@ -221,6 +272,19 @@ void InputHandler::processInput(GLFWwindow* window) {
             mPressed = false;
         }
     }
+
+    // Lighting mode toggle
+    static bool lPressed = false;
+    if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS && !lPressed) {
+        g_appState.lightingMode = !g_appState.lightingMode;
+        lPressed = true;
+    }
+    if (glfwGetKey(window, GLFW_KEY_L) == GLFW_RELEASE) {
+        lPressed = false;
+    }
+
+    // Update window title after processing inputs/mode toggles
+    updateWindowTitle(window);
 }
 
 // ============================================================================
@@ -244,47 +308,7 @@ void InputHandler::mouse_callback(GLFWwindow* window, double xpos, double ypos) 
 }
 
 void InputHandler::mouse_button_callback(GLFWwindow* window, int button, int action, int mods) {
-    if (g_appState.colorPickingMode && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
-        double xpos, ypos;
-        glfwGetCursorPos(window, &xpos, &ypos);
-        
-        // Check if click is in the right viewport
-        if (xpos < Constants::SCREEN_WIDTH / 2) {
-            return; // Ignore clicks in left viewport
-        }
-        
-        // Convert window coordinates to viewport coordinates for right viewport
-        int viewportX = static_cast<int>(xpos) - Constants::SCREEN_WIDTH / 2;
-        int viewportY = Constants::SCREEN_HEIGHT - static_cast<int>(ypos);
-        
-        // Store the original window coordinates for reference
-        glm::vec2 windowCoords(xpos, ypos);
-        
-        // Read from picking framebuffer
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, g_appState.pickingFBO);
-        float pixel[4];
-        glReadPixels(viewportX, viewportY, 1, 1, GL_RGBA, GL_FLOAT, pixel);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-        
-        // Convert color back to world position
-        glm::vec3 worldPos(
-            pixel[0] * 2000.0f - 1000.0f,
-            pixel[1] * 2000.0f - 1000.0f,
-            pixel[2] * 2000.0f - 1000.0f
-        );
-        
-        // Calculate mouse position in viewport coordinates
-        glm::vec2 mousePos(viewportX, viewportY);
-        
-        // Generate a unique color for this point
-        glm::vec3 color(
-            std::fmod(g_appState.pickedPoints.size() * 0.1f, 1.0f),
-            std::fmod(g_appState.pickedPoints.size() * 0.2f, 1.0f),
-            std::fmod(g_appState.pickedPoints.size() * 0.3f, 1.0f)
-        );
-        
-        g_appState.pickedPoints.push_back({worldPos, mousePos, windowCoords, color});
-    }
+    CameraController::mouseButtonCallback(window, button, action, mods);
 }
 
 void InputHandler::scroll_callback(GLFWwindow* window, double xoffset, double yoffset) {
