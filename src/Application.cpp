@@ -94,7 +94,7 @@ void Application::initializeResources() {
     
     // Load resources
     m_shader = new Shader("res/shaders/basic.shader");
-    m_terrain = new Dem("res/dems/World_Elevation_Map_8_bit_(World_Height_map)_(alterative_version).png");
+    m_terrain = new Dem("res/dems/Americas_Elevation_Map_8_bit.png");
 }
 
 void Application::processFrame() {

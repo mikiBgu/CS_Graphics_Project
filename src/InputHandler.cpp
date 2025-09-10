@@ -99,16 +99,16 @@ void InputHandler::processInput(GLFWwindow* window) {
     if (!g_appState.playbackMode || g_appState.activeCam == &g_appState.camera_global) {
         // Normal camera movement
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
-            g_appState.activeCam->ProcessKeyboard(FORWARD, g_appState.deltaTime);
+            g_appState.activeCam->ProcessKeyboard(FORWARD, g_appState.deltaTime, glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS);
         }
         if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
-            g_appState.activeCam->ProcessKeyboard(BACKWARD, g_appState.deltaTime);
+            g_appState.activeCam->ProcessKeyboard(BACKWARD, g_appState.deltaTime, glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS);
         }
         if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
-            g_appState.activeCam->ProcessKeyboard(LEFT, g_appState.deltaTime);
+            g_appState.activeCam->ProcessKeyboard(LEFT, g_appState.deltaTime, glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS);
         }
         if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
-            g_appState.activeCam->ProcessKeyboard(RIGHT, g_appState.deltaTime);
+            g_appState.activeCam->ProcessKeyboard(RIGHT, g_appState.deltaTime, glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS);
         }
     } else {
         // Playback mode navigation
@@ -256,19 +256,19 @@ void InputHandler::processInput(GLFWwindow* window) {
     // Navigate calculated cameras
     static bool nPressed = false, mPressed = false;
     if (!g_appState.calculated_cameras.empty()) {
-        if (glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS && !nPressed) {
+        if (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS && !nPressed) {
             CameraController::navigateCalculatedCameras(1);
             nPressed = true;
         }
-        if (glfwGetKey(window, GLFW_KEY_N) == GLFW_RELEASE) {
+        if (glfwGetKey(window, GLFW_KEY_M) == GLFW_RELEASE) {
             nPressed = false;
         }
         
-        if (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS && !mPressed) {
+        if (glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS && !mPressed) {
             CameraController::navigateCalculatedCameras(-1);
             mPressed = true;
         }
-        if (glfwGetKey(window, GLFW_KEY_M) == GLFW_RELEASE) {
+        if (glfwGetKey(window, GLFW_KEY_N) == GLFW_RELEASE) {
             mPressed = false;
         }
     }

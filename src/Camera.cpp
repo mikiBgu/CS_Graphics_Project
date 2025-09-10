@@ -12,9 +12,12 @@ void Camera::SetPerspective(float FOVdegree, float near, float far)
     m_View = glm::lookAt(m_Position, m_Position + m_Orientation, m_Up);
 }
 
-void Camera::ProcessKeyboard(Camera_Movement direction, float deltaTime)
+void Camera::ProcessKeyboard(Camera_Movement direction, float deltaTime, bool shiftPressed)
 {
     float velocity = m_KeySensitivity * deltaTime;
+    if (shiftPressed) {
+        velocity *= 10.0f;
+    }
     
     if (direction == FORWARD)
         m_Position += m_Orientation * velocity;

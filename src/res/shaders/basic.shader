@@ -73,7 +73,14 @@ void main() {
     }
 
     // Normalize height to 0-1 range based on actual terrain height range
-    float normalizedHeight = (WorldPos.y + 32.0) / 128.0;  // Adjust to match DEM height range
+
+
+
+    float normalizedHeight = (WorldPos.y + 32.0) / 200.0;  // Adjust to match DEM height range
+
+
+
+    
     normalizedHeight = clamp(normalizedHeight, 0.0, 1.0);  // Ensure we stay in 0-1 range
     
     if (displayGrayscale == 1) {
